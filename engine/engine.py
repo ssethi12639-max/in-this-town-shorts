@@ -1,0 +1,420 @@
+"""Tiny 2D animation engine for vertical 'In this town' shorts.
+Renders cairo frames -> ffmpeg, with Kokoro narration and a generated music pad."""
+import math, os, subprocess, re, random
+import numpy as np
+import cairo
+import soundfile as sf
+
+W, H, FPS = 1080, 1920, 30
+SR = 24000
+TTS_DIR = os.environ.get("KOKORO_DIR", os.path.expanduser("~/.cache/kokoro"))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VIDEOS = os.path.join(REPO, "videos")
+FONT = "Inter"
+
+_kokoro = None
+def tts(text, voice, speed=1.0):
+    import hashlib
+    key = hashlib.md5(f"{text}|{voice}|{speed}".encode()).hexdigest()
+    os.makedirs(f"{TTS_DIR}/cache", exist_ok=True)
+    cp = f"{TTS_DIR}/cache/{key}.npy"
+    if os.path.exists(cp): return np.load(cp)
+    a = _tts(text, voice, speed); np.save(cp, a); return a
+
+def _tts(text, voice, speed=1.0):
+    global _kokoro
+    if _kokoro is None:
+        from kokoro_onnx import Kokoro
+        _kokoro = Kokoro(f"{TTS_DIR}/kokoro-v1.0.onnx", f"{TTS_DIR}/voices-v1.0.bin")
+    s, sr = _kokoro.create(text, voice=voice, speed=speed, lang="en-us")
+    assert sr == SR
+    # trim leading/trailing silence
+    a = np.abs(s); idx = np.where(a > 0.01)[0]
+    if len(idx): s = s[max(0, idx[0]-600): idx[-1]+1200]
+    return s.astype(np.float32)
+
+# ---------------------------------------------------------------- easing / util
+def clamp(x, a=0.0, b=1.0): return max(a, min(b, x))
+def ease(x): x = clamp(x); return x*x*(3-2*x)
+def ease_out_back(x):
+    x = clamp(x); c1, c3 = 1.70158, 2.70158
+    return 1 + c3*(x-1)**3 + c1*(x-1)**2
+def lerp(a, b, t): return a + (b-a)*t
+def hexc(h, a=1.0):
+    h = h.lstrip('#')
+    if len(h) == 3: h = ''.join(c*2 for c in h)
+    return (int(h[0:2],16)/255, int(h[2:4],16)/255, int(h[4:6],16)/255, a)
+def mix(c1, c2, t):
+    a, b = hexc(c1) if isinstance(c1, str) else c1, hexc(c2) if isinstance(c2, str) else c2
+    return tuple(lerp(a[i], b[i], t) for i in range(4))
+def col(ctx, c):
+    c = hexc(c) if isinstance(c, str) else c
+    ctx.set_source_rgba(*c) if len(c) == 4 else ctx.set_source_rgb(*c)
+
+def rrect(ctx, x, y, w, h, r):
+    r = min(r, w/2, h/2)
+    ctx.new_sub_path()
+    ctx.arc(x+w-r, y+r, r, -math.pi/2, 0); ctx.arc(x+w-r, y+h-r, r, 0, math.pi/2)
+    ctx.arc(x+r, y+h-r, r, math.pi/2, math.pi); ctx.arc(x+r, y+r, r, math.pi, 1.5*math.pi)
+    ctx.close_path()
+
+def ellipse(ctx, cx, cy, rx, ry):
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(rx, ry); ctx.arc(0, 0, 1, 0, 2*math.pi); ctx.restore()
+
+def text(ctx, s, x, y, size, color="#ffffff", weight=cairo.FONT_WEIGHT_BOLD, align="center",
+         stroke=None, stroke_w=0, font=FONT):
+    ctx.select_font_face(font, cairo.FONT_SLANT_NORMAL, weight)
+    ctx.set_font_size(size)
+    xb, yb, tw, th, xa, ya = ctx.text_extents(s)
+    if align == "center": x0 = x - tw/2 - xb
+    elif align == "right": x0 = x - tw - xb
+    else: x0 = x - xb
+    ctx.move_to(x0, y); ctx.text_path(s)
+    if stroke:
+        col(ctx, stroke); ctx.set_line_width(stroke_w); ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        ctx.stroke_preserve()
+    col(ctx, color); ctx.fill()
+    return tw
+
+def text_w(ctx, s, size, font=FONT):
+    ctx.select_font_face(font, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(size); return ctx.text_extents(s)[4]
+
+# ---------------------------------------------------------------- backgrounds
+def sky(ctx, top, bottom):
+    g = cairo.LinearGradient(0, 0, 0, H)
+    g.add_color_stop_rgba(0, *(hexc(top) if isinstance(top, str) else top))
+    g.add_color_stop_rgba(1, *(hexc(bottom) if isinstance(bottom, str) else bottom))
+    ctx.set_source(g); ctx.paint()
+
+def stars(ctx, t, n=60, seed=3, alpha=1.0):
+    rnd = random.Random(seed)
+    for i in range(n):
+        x, y, r = rnd.random()*W, rnd.random()*900, rnd.uniform(1.5, 4)
+        tw = 0.5 + 0.5*math.sin(t*2 + i)
+        ctx.set_source_rgba(1, 1, 0.9, alpha*(0.3 + 0.7*tw)); ctx.arc(x, y, r, 0, 2*math.pi); ctx.fill()
+
+def sun(ctx, x, y, r, color="#ffd35c", glow=True, t=0):
+    if glow:
+        g = cairo.RadialGradient(x, y, r*0.6, x, y, r*3)
+        c = hexc(color); g.add_color_stop_rgba(0, c[0], c[1], c[2], 0.45); g.add_color_stop_rgba(1, c[0], c[1], c[2], 0)
+        ctx.set_source(g); ctx.arc(x, y, r*3, 0, 2*math.pi); ctx.fill()
+    col(ctx, color); ctx.arc(x, y, r, 0, 2*math.pi); ctx.fill()
+
+def moon(ctx, x, y, r, skyc):
+    col(ctx, "#f4efd6"); ctx.arc(x, y, r, 0, 2*math.pi); ctx.fill()
+    col(ctx, skyc); ctx.arc(x+r*0.45, y-r*0.2, r*0.9, 0, 2*math.pi); ctx.fill()
+
+def town(ctx, ground_y, base="#3b4a6b", window="#ffd97a", seed=7, lit=0.6, scale=1.0, roof="#2c3854"):
+    rnd = random.Random(seed); x = -40
+    while x < W + 40:
+        w = rnd.randint(130, 230)*scale; h = rnd.randint(180, 420)*scale
+        col(ctx, base); ctx.rectangle(x, ground_y-h, w, h); ctx.fill()
+        if rnd.random() < 0.6:  # pointed roof
+            col(ctx, roof); ctx.move_to(x-12, ground_y-h); ctx.line_to(x+w/2, ground_y-h-w*0.45); ctx.line_to(x+w+12, ground_y-h); ctx.close_path(); ctx.fill()
+        for wy in np.arange(ground_y-h+40*scale, ground_y-60*scale, 80*scale):
+            for wx in np.arange(x+25*scale, x+w-45*scale, 60*scale):
+                on = rnd.random() < lit
+                col(ctx, window if on else mix(base, "#000000", 0.25)); rrect(ctx, wx, wy, 30*scale, 40*scale, 4); ctx.fill()
+        x += w + rnd.randint(8, 40)
+
+def ground(ctx, y, color="#5b8c5a", top=None):
+    col(ctx, color); ctx.rectangle(0, y, W, H-y); ctx.fill()
+    if top: col(ctx, top); ctx.rectangle(0, y, W, 18); ctx.fill()
+
+def room(ctx, wall="#f1d9b5", floor="#b9835a", floor_y=1250, window=True, night=False):
+    col(ctx, wall); ctx.paint()
+    col(ctx, floor); ctx.rectangle(0, floor_y, W, H-floor_y); ctx.fill()
+    col(ctx, mix(floor, "#000000", 0.25)); ctx.rectangle(0, floor_y, W, 14); ctx.fill()
+    if window:
+        col(ctx, "#ffffff"); rrect(ctx, 640, 360, 300, 360, 18); ctx.fill()
+        col(ctx, "#1b2440" if night else "#9fd4f5"); rrect(ctx, 660, 380, 260, 320, 10); ctx.fill()
+        if night: stars(ctx, 0, n=8, seed=9)
+        col(ctx, "#ffffff"); ctx.rectangle(785, 380, 10, 320); ctx.rectangle(660, 535, 260, 10); ctx.fill()
+
+def hill(ctx, color, peak_y, base_y=None, snow=False):
+    base_y = base_y or H
+    col(ctx, color); ctx.move_to(-100, base_y); ctx.curve_to(150, peak_y+120, 350, peak_y, W/2, peak_y)
+    ctx.curve_to(W-350, peak_y, W-150, peak_y+120, W+100, base_y); ctx.close_path(); ctx.fill()
+
+def vignette(ctx, strength=0.55):
+    g = cairo.RadialGradient(W/2, H*0.45, H*0.25, W/2, H*0.45, H*0.75)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0, 0, 0, strength)
+    ctx.set_source(g); ctx.paint()
+
+# ---------------------------------------------------------------- characters
+def face(ctx, cx, cy, r, expr="neutral", t=0, blink_seed=0, look=0.0, talking=False):
+    """Draw eyes / mouth on a head centred at (cx, cy) of radius r."""
+    ink = (0.13, 0.12, 0.16)
+    ex, ey, er = r*0.36, cy - r*0.05, r*0.12
+    blink = ((t + blink_seed*1.37) % 3.4) < 0.12
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for s in (-1, 1):
+        x = cx + s*ex + look*r*0.12
+        ctx.set_source_rgb(*ink)
+        if expr in ("closed", "laugh") or blink:
+            ctx.set_line_width(r*0.07)
+            if expr == "laugh":
+                ctx.arc_negative(x, ey+er*0.6, er, 0, math.pi)  # ^ ^
+            else:
+                ctx.move_to(x-er, ey); ctx.line_to(x+er, ey)
+            ctx.stroke()
+        else:
+            rr = er*1.25 if expr == "surprised" else er
+            ctx.arc(x, ey, rr, 0, 2*math.pi); ctx.fill()
+            ctx.set_source_rgb(1, 1, 1); ctx.arc(x+rr*0.35, ey-rr*0.35, rr*0.33, 0, 2*math.pi); ctx.fill()
+    # brows
+    ctx.set_source_rgb(*ink); ctx.set_line_width(r*0.06)
+    if expr in ("sad", "cry", "worried"):
+        for s in (-1, 1):
+            x = cx + s*ex; ctx.move_to(x - s*er*1.3, ey - er*2.6); ctx.line_to(x + s*er*1.2, ey - er*1.9); ctx.stroke()
+    elif expr == "angry":
+        for s in (-1, 1):
+            x = cx + s*ex; ctx.move_to(x - s*er*1.3, ey - er*1.9); ctx.line_to(x + s*er*1.2, ey - er*2.6); ctx.stroke()
+    # mouth
+    my = cy + r*0.38; mw = r*0.28
+    ctx.set_line_width(r*0.07)
+    if talking and int(t*9) % 2 == 0 and expr not in ("laugh",):
+        ctx.set_source_rgb(*ink); ellipse(ctx, cx, my, mw*0.45, r*0.1); ctx.fill()
+    elif expr in ("happy", "smile"):
+        ctx.arc(cx, my - mw*0.6, mw, 0.15*math.pi, 0.85*math.pi); ctx.stroke()
+    elif expr == "laugh":
+        ctx.set_source_rgb(*ink); ctx.move_to(cx-mw, my-mw*0.25); ctx.curve_to(cx-mw, my+mw*1.2, cx+mw, my+mw*1.2, cx+mw, my-mw*0.25); ctx.close_path(); ctx.fill()
+        ctx.set_source_rgb(0.9, 0.4, 0.45); ellipse(ctx, cx, my+mw*0.45, mw*0.5, mw*0.22); ctx.fill()
+    elif expr in ("sad", "cry"):
+        ctx.arc(cx, my + mw*0.9, mw*0.8, 1.2*math.pi, 1.8*math.pi); ctx.stroke()
+    elif expr == "surprised":
+        ctx.set_source_rgb(*ink); ellipse(ctx, cx, my+r*0.04, mw*0.4, mw*0.55); ctx.fill()
+    elif expr == "worried":
+        ctx.move_to(cx-mw, my+4); ctx.curve_to(cx-mw*0.3, my-8, cx+mw*0.3, my+14, cx+mw, my); ctx.stroke()
+    else:
+        ctx.move_to(cx-mw*0.6, my); ctx.line_to(cx+mw*0.6, my); ctx.stroke()
+    # blush
+    if expr in ("happy", "laugh", "smile"):
+        ctx.set_source_rgba(1, 0.45, 0.45, 0.35)
+        for s in (-1, 1): ellipse(ctx, cx + s*r*0.6, cy + r*0.25, r*0.16, r*0.09); ctx.fill()
+    if expr == "cry":
+        ctx.set_source_rgba(0.45, 0.75, 1, 0.9)
+        for s in (-1, 1):
+            k = (t*1.3 + (0.5 if s > 0 else 0)) % 1
+            ellipse(ctx, cx + s*ex, ey + er*2 + k*r*0.7, r*0.06, r*0.09); ctx.fill()
+
+def person(ctx, x, y, h, body="#e0614f", skin="#f2c9a0", hair="#3a2a22", hair_style="short",
+           expr="neutral", t=0, seed=0, arms="down", bob=True, look=0.0, talking=False,
+           legs="#2e3550", walk=0.0, prop=None, alpha=1.0):
+    """Feet at (x, y); total height h."""
+    if alpha < 1: ctx.push_group()
+    b = (math.sin(t*3 + seed) * h*0.008) if bob else 0
+    head_r = h*0.22; body_h = h*0.42; leg_h = h*0.18
+    hy = y - leg_h - body_h - head_r*0.85 + b
+    bw = h*0.34
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    # legs
+    ctx.set_source_rgba(*hexc(legs)); ctx.set_line_width(h*0.07)
+    sw = math.sin(walk*10)*h*0.05 if walk else 0
+    for s in (-1, 1):
+        ctx.move_to(x + s*bw*0.22, y - leg_h - 4); ctx.line_to(x + s*bw*0.22 + s*sw, y); ctx.stroke()
+    # body
+    col(ctx, body); rrect(ctx, x - bw/2, y - leg_h - body_h + b, bw, body_h + 6, bw*0.45); ctx.fill()
+    # arms
+    ctx.set_source_rgba(*hexc(body)); ctx.set_line_width(h*0.065)
+    sy = y - leg_h - body_h*0.8 + b
+    for s in (-1, 1):
+        ctx.move_to(x + s*bw*0.42, sy)
+        mode = arms if isinstance(arms, str) else arms[0 if s < 0 else 1]
+        if mode == "up":
+            ctx.line_to(x + s*bw*0.8, sy - h*0.25)
+        elif mode == "wave":
+            a = math.sin(t*10)*0.35
+            ctx.line_to(x + s*bw*0.75 + s*math.sin(a)*h*0.08, sy - h*0.24)
+        elif mode == "out":
+            ctx.line_to(x + s*bw*1.05, sy + h*0.02)
+        elif mode == "hold":
+            ctx.line_to(x + s*bw*0.25, sy + h*0.15)
+        elif mode == "face":   # hands to face (crying / laughing)
+            ctx.line_to(x + s*head_r*0.55, hy + head_r*0.55)
+        else:
+            ctx.line_to(x + s*bw*0.55, sy + h*0.22)
+        ctx.stroke()
+    # head
+    col(ctx, skin); ctx.arc(x, hy, head_r, 0, 2*math.pi); ctx.fill()
+    # hair
+    if hair_style != "bald":
+        col(ctx, hair)
+        if hair_style == "long":
+            ctx.arc(x, hy - head_r*0.05, head_r*1.06, math.pi*0.95, math.pi*2.05); ctx.fill()
+            rrect(ctx, x - head_r*1.08, hy - head_r*0.2, head_r*0.32, head_r*1.4, head_r*0.15); ctx.fill()
+            rrect(ctx, x + head_r*0.76, hy - head_r*0.2, head_r*0.32, head_r*1.4, head_r*0.15); ctx.fill()
+        elif hair_style == "bun":
+            ctx.arc(x, hy - head_r*0.05, head_r*1.04, math.pi*1.02, math.pi*1.98); ctx.fill()
+            ctx.arc(x, hy - head_r*1.1, head_r*0.38, 0, 2*math.pi); ctx.fill()
+        elif hair_style == "spiky":
+            ctx.move_to(x - head_r, hy - head_r*0.1)
+            for i in range(7):
+                a = math.pi + i*math.pi/6
+                ctx.line_to(x + math.cos(a)*head_r*1.35, hy + math.sin(a)*head_r*1.35 - head_r*0.1)
+                a2 = a + math.pi/12; ctx.line_to(x + math.cos(a2)*head_r*0.95, hy + math.sin(a2)*head_r*0.95)
+            ctx.close_path(); ctx.fill()
+        else:
+            ctx.arc(x, hy - head_r*0.08, head_r*1.03, math.pi*1.05, math.pi*1.95); ctx.fill()
+    face(ctx, x, hy, head_r, expr, t, seed, look, talking)
+    if prop: prop(ctx, x, y, h, hy, head_r, b)
+    if alpha < 1: ctx.pop_group_to_source(); ctx.paint_with_alpha(alpha)
+    return hy, head_r
+
+def head_top(y, h):
+    """y of the top of the head for a person of height h with feet at y."""
+    return y - h*0.18 - h*0.42 - h*0.22*0.85 - h*0.22
+
+def tag(ctx, x, y, s, size=64, bg="#ffffff", fg="#1d1d28", pop=1.0, glow=None):
+    ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop)
+    w = text_w(ctx, s, size) + size*0.8; h = size*1.35
+    if glow:
+        g = cairo.RadialGradient(0, 0, 10, 0, 0, w)
+        c = hexc(glow); g.add_color_stop_rgba(0, c[0], c[1], c[2], 0.6); g.add_color_stop_rgba(1, c[0], c[1], c[2], 0)
+        ctx.set_source(g); ctx.arc(0, 0, w, 0, 2*math.pi); ctx.fill()
+    ctx.set_source_rgba(0, 0, 0, 0.25); rrect(ctx, -w/2 + 4, -h/2 + 8, w, h, h/2); ctx.fill()
+    col(ctx, bg); rrect(ctx, -w/2, -h/2, w, h, h/2); ctx.fill()
+    text(ctx, s, 0, size*0.36, size, fg)
+    ctx.restore()
+
+def speech(ctx, x, y, s, size=54, tail="down", pop=1.0, w_max=None):
+    ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop)
+    w = text_w(ctx, s, size) + size*1.0; h = size*1.6
+    col(ctx, "#ffffff"); rrect(ctx, -w/2, -h/2, w, h, 30); ctx.fill()
+    ctx.move_to(-20, h/2 - 2); ctx.line_to(0, h/2 + 34); ctx.line_to(22, h/2 - 2); ctx.close_path(); ctx.fill()
+    text(ctx, s, 0, size*0.36, size, "#1d1d28")
+    ctx.restore()
+
+def heart(ctx, x, y, s, color="#ff5a7a"):
+    col(ctx, color); ctx.move_to(x, y + s*0.35)
+    ctx.curve_to(x - s*1.1, y - s*0.4, x - s*0.4, y - s*1.1, x, y - s*0.45)
+    ctx.curve_to(x + s*0.4, y - s*1.1, x + s*1.1, y - s*0.4, x, y + s*0.35); ctx.fill()
+
+# ---------------------------------------------------------------- captions
+def split_words(txt): return re.findall(r"\S+", txt)
+
+def word_timeline(txt, start, dur):
+    words = split_words(txt)
+    weights = [len(re.sub(r"[^\w']", "", w)) + 2.5 + (4 if re.search(r"[.,!?…:;]$", w) else 0) for w in words]
+    tot = sum(weights); t = start; out = []
+    for w, k in zip(words, weights):
+        d = dur * k / tot; out.append([w, t, t + d]); t += d
+    return out
+
+def chunks(wt, max_words=3):
+    out, cur = [], []
+    for w in wt:
+        cur.append(w)
+        if len(cur) >= max_words or re.search(r"[.,!?…:;\"]$", w[0]):
+            out.append(cur); cur = []
+    if cur: out.append(cur)
+    return out
+
+def draw_caption(ctx, wt, t, y=1560, size=92):
+    for ch in chunks(wt):
+        if ch[0][1] <= t < ch[-1][2] + (0.0):
+            age = t - ch[0][1]; pop = 0.85 + 0.15*ease_out_back(age/0.18)
+            ctx.save(); ctx.translate(W/2, y); ctx.scale(pop, pop)
+            words = [c[0] for c in ch]
+            sp = size*0.28
+            widths = [text_w(ctx, w.upper(), size) for w in words]
+            total = sum(widths) + sp*(len(words)-1)
+            if total > W*0.88:
+                s = W*0.88/total; ctx.scale(s, s)
+            x = -total/2
+            for (w, a, b), ww in zip(ch, widths):
+                active = a <= t
+                c = "#ffe14d" if (a <= t < b) else ("#ffffff" if active else "#ffffff")
+                text(ctx, w.upper(), x, 0, size, c, align="left", stroke="#0b0b12", stroke_w=16)
+                x += ww + sp
+            ctx.restore()
+            return
+
+# ---------------------------------------------------------------- music
+def music(total, chords, bpm=70, vol=0.10, seed=1):
+    n = int(total*SR); out = np.zeros(n, np.float32)
+    bar = 4*60/bpm; ns = int(bar*SR); tt = np.arange(ns)/SR
+    env = np.minimum(1, tt/0.8) * np.minimum(1, (bar - tt)/0.6)
+    i = 0; pos = 0
+    while pos < n:
+        ch = chords[i % len(chords)]; seg = np.zeros(ns, np.float32)
+        for k, m in enumerate(ch):
+            f = 440*2**((m-69)/12)
+            for d in (-0.15, 0.15):
+                seg += np.sin(2*np.pi*(f*(1+d/100))*tt + k).astype(np.float32)*0.12
+        # gentle arpeggio
+        step = bar/8
+        for j in range(8):
+            m = ch[j % len(ch)] + 12; f = 440*2**((m-69)/12)
+            s0 = int(j*step*SR); L = int(step*1.8*SR); L = min(L, ns - s0)
+            te = np.arange(L)/SR
+            seg[s0:s0+L] += (np.sin(2*np.pi*f*te)*np.exp(-te*3.2)*0.10).astype(np.float32)
+        seg *= env
+        e = min(n, pos+ns); out[pos:e] += seg[:e-pos]; pos += ns; i += 1
+    fade = int(1.5*SR); out[-fade:] *= np.linspace(1, 0, fade)
+    out[:int(0.5*SR)] *= np.linspace(0, 1, int(0.5*SR))
+    return out / (np.abs(out).max() + 1e-6) * vol
+
+# ---------------------------------------------------------------- build
+class Scene:
+    def __init__(self, lines, draw, pad=0.35, cam=(1.0, 1.06), gy=1180, zoom=1.2):
+        self.gy, self.zoom = gy, zoom
+        """lines: list of (text, voice) or a str; draw(ctx, t, S)."""
+        self.lines = [lines] if isinstance(lines, (str, tuple)) else lines
+        self.draw, self.pad, self.cam = draw, pad, cam
+
+def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70):
+    audio_parts = []; t0 = 0.0
+    for sc in scenes:
+        sc.wt = []; sc.start = t0; local = 0.0; segs = []
+        for ln in sc.lines:
+            txt, v = (ln, default_voice) if isinstance(ln, str) else ln
+            a = tts(txt, v, speed)
+            d = len(a)/SR
+            sc.wt += word_timeline(txt, local, d)
+            segs.append(a); gap = np.zeros(int(0.18*SR), np.float32); segs.append(gap)
+            local += d + 0.18
+        sc.dur = local - 0.18 + sc.pad
+        aud = np.concatenate(segs)[: int(sc.dur*SR)]
+        aud = np.pad(aud, (0, int(sc.dur*SR) - len(aud)))
+        audio_parts.append(aud); t0 += sc.dur
+    total = t0 + 0.6
+    voice = np.concatenate(audio_parts + [np.zeros(int(0.6*SR), np.float32)])
+    mus = music(len(voice)/SR, chords, bpm=bpm)[:len(voice)]
+    mixd = voice*0.95 + mus
+    mixd = mixd / max(1.0, np.abs(mixd).max()/0.98)
+    wav = out_path.replace(".mp4", ".wav"); sf.write(wav, mixd, SR)
+
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); ctx = cairo.Context(surf)
+    proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra",
+                             "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav,
+                             "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+                             "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out_path],
+                            stdin=subprocess.PIPE)
+    nframes = int(total*FPS)
+    for f in range(nframes):
+        T = f/FPS
+        sc = scenes[-1]
+        for s in scenes:
+            if s.start <= T < s.start + s.dur: sc = s; break
+        t = T - sc.start
+        ctx.save()
+        ctx.set_source_rgb(0, 0, 0); ctx.paint()
+        z = lerp(sc.cam[0], sc.cam[1], ease(t/sc.dur))
+        ctx.translate(W/2, H*0.45); ctx.scale(z, z); ctx.translate(-W/2, -H*0.45)
+        ctx.translate(W/2, 1330); ctx.scale(sc.zoom, sc.zoom); ctx.translate(-W/2, -sc.gy)
+        sc.draw(ctx, t, sc)
+        ctx.restore()
+        vignette(ctx, 0.35)
+        draw_caption(ctx, sc.wt, t)
+        if title:
+            text(ctx, title, W/2, 200, 52, "#ffffff", stroke="#0b0b12", stroke_w=10)
+        # transition flash in
+        if t < 0.2 and sc is not scenes[0]:
+            ctx.set_source_rgba(0, 0, 0, 1 - t/0.2); ctx.paint()
+        if T > total - 0.6:
+            ctx.set_source_rgba(0, 0, 0, clamp((T - (total-0.6))/0.6)); ctx.paint()
+        surf.flush(); proc.stdin.write(bytes(surf.get_data()))
+    proc.stdin.close(); proc.wait()
+    return total
