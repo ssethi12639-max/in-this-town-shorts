@@ -37,9 +37,9 @@ Write the plan once, then **follow it** on later days. Small improvements are fi
   - **Parts 2–4:** open with "In this town, [the rule, in a few words]." and a one-line recap of the last cliffhanger, then go straight into new events.
   - No intro, title card or fade from black.
 - **Endings:**
-  - **Parts 1–3:** end on a cliffhanger. The final narrated line is the cliffhanger itself, followed by a quick "Part N tomorrow." (pad 1.0–1.5 seconds).
+  - **Parts 1–3:** end on a strong cliffhanger. The cliffhanger is the final narrated line, and the video ends right after it (pad 0.8–1.2 seconds).
   - **Part 4:** ends on the payoff, with a looping last line that flows back into the series' opening line where it fits naturally.
-- **Badge:** pass `title=f"PART {n} OF 4"` to `build(...)` so the badge shows at the top of every frame.
+- **Never mention parts inside the video:** no "Part 2 tomorrow", "to be continued", "follow for part 2" or similar narration, and no "PART N OF 4" badge or any other on-screen part label. Don't pass `title=` to `build(...)`. The story should speak for itself.
 - **Characters:** import `cast.py`, and reuse the series' settings and visual motifs so it all looks like one story.
 
 ## 3. Animate it
