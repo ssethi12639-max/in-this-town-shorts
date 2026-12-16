@@ -13,6 +13,9 @@ A scheduled run follows these steps to post one new "In This Town" Short.
 - **Mix the tone across runs:** emotional, funny, eerie-but-safe or wholesome.
 - **Keep it suitable for everyone:** no gore, no sexual content, nothing hateful, and no real people, brands or existing characters.
 - **Length:** 10–13 narrated lines, under 60 seconds once rendered (about 120–150 words).
+- **Hook in the first 2 seconds:** the first line states the rule, and it's strange or emotional enough to stop someone scrolling. The first scene shows the rule happening right away (a number appearing, someone shrinking) instead of a slow establishing shot. No intro, title card or fade from black.
+- **End on a loop:** the last line flows naturally back into the first, so a viewer who keeps watching hears the opening as the next sentence. For example, the story ends "…and that's why, in this town," and the video restarts on "In this town, everyone…". The final frame should also match the opening frame's look. End right after the last line (`pad` 0.6–1.0 seconds) with no long fade-out.
+- **Keep the payoff for the very end:** the twist lands in the last 2–3 lines so viewers stay to the finish.
 
 ## 3. Animate it
 - Create `stories/sNN_<slug>.py` by copying the structure of an existing story file. NN is the next number.
@@ -49,6 +52,17 @@ Use the Windsor.ai YouTube `upload_video` action with:
 ## 7. Record it
 - Add an entry to `uploads.json` with `n`, `slug`, `title`, `premise` (one line), `video_id`, `url` and `date`.
 - Commit and push.
+
+## 8. Reply to comments (every run, even when no new video is made)
+1. **Get new comments:** use the Windsor.ai YouTube connector with `get_data` and these fields: `comment_id`, `comment_video_id`, `comment_author`, `comment_text` and `comment_published_at`. Use `date_preset` `last_7dT`.
+2. **Skip comments already handled:** any `comment_id` listed in `replied_comments.json` has been dealt with.
+3. **Reply to each remaining comment once** with the `reply_to_comment` action, at most 20 replies per run. Each reply costs 50 units of YouTube's daily API quota.
+   - Keep replies short, warm and specific to what the person said, written as the channel's own voice. Vary the wording, with no copy-pasted replies, and use at most one emoji.
+   - When someone suggests a rule or story idea, thank them, and you can say you might use it. Never promise a date.
+   - Ask a light question back now and then, such as "What would your number be?", to keep the conversation going.
+4. **Don't reply** to spam, links, self-promotion, hateful or sexual comments, comments that share personal information, or comments in a language you can't reply to well. Record them as `"skipped"` and leave them alone: no moderation or deletion, which is for the channel owner to decide.
+5. **Never** ask for subscribes, likes or follows in exchange for anything. Never claim to be a person, and never make up facts about the channel owner.
+6. **Record every comment handled:** add `{"comment_id", "video_id", "action": "replied" | "skipped", "date"}` to `replied_comments.json`, then commit and push.
 
 ## Daily upload limit
 Windsor.ai's free plan allows **one YouTube upload per day**, resetting at midnight Pacific time. On each run:
