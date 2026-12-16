@@ -50,6 +50,11 @@ Use the Windsor.ai YouTube `upload_video` action with:
 - Add an entry to `uploads.json` with `n`, `slug`, `title`, `premise` (one line), `video_id`, `url` and `date`.
 - Commit and push.
 
+## Daily upload limit
+Windsor.ai's free plan allows **one YouTube upload per day**, resetting at midnight Pacific time. On each run:
+- **A video in `uploads.json` has `"video_id": null`:** upload the oldest one, using its stored title, description and tags. Make no new video that run.
+- **Every video has been posted:** make and upload a new one, following steps 1–7.
+
 ## If something fails
 - **The upload fails** (connection, quota or authorization): still commit the video. Add it to `uploads.json` with `"video_id": null` and the error, and push. The next run retries videos that have a null `video_id` before making a new one.
 - **Never upload the same video twice.** Check `uploads.json` first.
