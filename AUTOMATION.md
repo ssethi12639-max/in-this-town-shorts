@@ -14,6 +14,7 @@ Shorts come out as **4-part series**, one part a day. When Part 4 of a series is
 - Look at `uploads.json`. Find the latest series and the highest part of it that has been uploaded.
 - **Parts 1–3 are posted:** make the next part of that series.
 - **Part 4 is posted, or no series exists yet:** start a new series by planning all four parts first (see below), then make Part 1.
+- **A series folder in `series/` has a `plan.md` but none of its parts are in `uploads.json`:** it was planned ahead. Use that plan and make its Part 1; don't plan a new one.
 
 ### Planning a new series (only on a Part 1 day)
 Create `series/NN_<slug>/plan.md`, where NN is the next series number. It holds:
