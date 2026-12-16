@@ -25,8 +25,9 @@
       "shorts"
     ],
     "video_id": null,
-    "error": "Windsor.ai free plan: 1 YouTube upload per day (resets midnight Pacific)",
-    "date": null
+    "error": "Skipped at the owner's request: series start instead (2026-12-16). Never upload.",
+    "date": null,
+    "skipped": true
   },
   {
     "n": 3,
@@ -44,7 +45,8 @@
       "shorts"
     ],
     "video_id": null,
-    "error": "Windsor.ai free plan: 1 YouTube upload per day (resets midnight Pacific)",
-    "date": null
+    "error": "Skipped at the owner's request: series start instead (2026-12-16). Never upload.",
+    "date": null,
+    "skipped": true
   }
 ]

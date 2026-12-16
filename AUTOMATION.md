@@ -97,9 +97,9 @@ Right after a successful upload, including a queued video, add the new video to 
 
 ## Daily upload limit
 Windsor.ai's free plan allows **one YouTube upload per day**, resetting at midnight Pacific time. On each run:
-- **A video in `uploads.json` has `"video_id": null`:** upload the oldest one, using its stored title, description and tags. Make no new video that run.
+- **A video in `uploads.json` has `"video_id": null` and is not marked `"skipped": true`:** upload the oldest one, using its stored title, description and tags. Make no new video that run. Never upload an entry marked `"skipped": true`.
 - **Every video has been posted:** make and upload a new one, following steps 1–7.
 
 ## If something fails
-- **The upload fails** (connection, quota or authorization): still commit the video. Add it to `uploads.json` with `"video_id": null` and the error, and push. The next run retries videos that have a null `video_id` before making a new one.
+- **The upload fails** (connection, quota or authorization): still commit the video. Add it to `uploads.json` with `"video_id": null` and the error, and push. The next run retries videos that have a null `video_id` (and aren't skipped) before making a new one.
 - **Never upload the same video twice.** Check `uploads.json` first.
