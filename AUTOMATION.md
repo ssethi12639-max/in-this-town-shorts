@@ -1,29 +1,53 @@
 # How a new Short is made and posted
 
-A scheduled run follows these steps to post one new "In This Town" Short.
+A scheduled run follows these steps to post one new "In This Town" Short: the next part of the current 4-part series.
 
 ## 1. Set up
 ```bash
 ./setup.sh
 ```
 
-## 2. Write a new story
-- **Original and in the series format:** it opens with "In this town, …" and a single strange rule, then tells a short personal story that ends on a twist or an emotional payoff.
-- **Check it's new:** read `uploads.json` and the existing `stories/s*.py` files, and use a rule or premise that hasn't been done yet.
-- **Mix the tone across runs:** emotional, funny, eerie-but-safe or wholesome.
-- **Keep it suitable for everyone:** no gore, no sexual content, nothing hateful, and no real people, brands or existing characters.
+## 2. Write the next part of the current series
+Shorts come out as **4-part series**, one part a day. When Part 4 of a series is posted, the next run starts a new series.
+
+### Decide what to make
+- Look at `uploads.json`. Find the latest series and the highest part of it that has been uploaded.
+- **Parts 1–3 are posted:** make the next part of that series.
+- **Part 4 is posted, or no series exists yet:** start a new series by planning all four parts first (see below), then make Part 1.
+
+### Planning a new series (only on a Part 1 day)
+Create `series/NN_<slug>/plan.md`, where NN is the next series number. It holds:
+- **The rule:** one strange "In this town, …" rule. Check `uploads.json` and `series/` so it hasn't been used before.
+- **The cast:** 1 main character and 2–3 others, each with a name, a one-line personality and exact colours: `body`, `skin`, `hair`, `hair_style` and `legs`. Put these in `series/NN_<slug>/cast.py` as dicts, and import them in every part so the characters look identical every day.
+- **The four parts,** each outlined in 3–5 lines:
+  - **Part 1:** the rule, the main character and the problem, ending on a strong cliffhanger.
+  - **Part 2:** the problem gets bigger or a mystery deepens, ending on a cliffhanger.
+  - **Part 3:** a twist that changes what we thought was going on, ending on the biggest cliffhanger.
+  - **Part 4:** the payoff, a satisfying and emotional or funny resolution that answers everything set up earlier.
+- **Tone:** vary it from series to series (emotional, funny, mystery, eerie-but-safe or wholesome).
+
+Write the plan once, then **follow it** on later days. Small improvements are fine, but don't change the ending you set up.
+
+### Writing a part
+- **Suitable for everyone:** no gore, no sexual content, nothing hateful, and no real people, brands or existing characters.
 - **Length:** 10–13 narrated lines, under 60 seconds once rendered (about 120–150 words).
-- **Hook in the first 2 seconds:** the first line states the rule, and it's strange or emotional enough to stop someone scrolling. The first scene shows the rule happening right away (a number appearing, someone shrinking) instead of a slow establishing shot. No intro, title card or fade from black.
-- **End on a loop:** the last line flows naturally back into the first, so a viewer who keeps watching hears the opening as the next sentence. For example, the story ends "…and that's why, in this town," and the video restarts on "In this town, everyone…". The final frame should also match the opening frame's look. End right after the last line (`pad` 0.6–1.0 seconds) with no long fade-out.
-- **Keep the payoff for the very end:** the twist lands in the last 2–3 lines so viewers stay to the finish.
+- **Hook in the first 2 seconds:**
+  - **Part 1:** open on the rule, shown happening straight away.
+  - **Parts 2–4:** open with "In this town, [the rule, in a few words]." and a one-line recap of the last cliffhanger, then go straight into new events.
+  - No intro, title card or fade from black.
+- **Endings:**
+  - **Parts 1–3:** end on a cliffhanger. The final narrated line is the cliffhanger itself, followed by a quick "Part N tomorrow." (pad 1.0–1.5 seconds).
+  - **Part 4:** ends on the payoff, with a looping last line that flows back into the series' opening line where it fits naturally.
+- **Badge:** pass `title=f"PART {n} OF 4"` to `build(...)` so the badge shows at the top of every frame.
+- **Characters:** import `cast.py`, and reuse the series' settings and visual motifs so it all looks like one story.
 
 ## 3. Animate it
-- Create `stories/sNN_<slug>.py` by copying the structure of an existing story file. NN is the next number.
+- Create `series/NN_<slug>/partN.py` by copying the structure of an existing story file (`stories/s01_seven_words.py` is a good model). It must add the repo's `engine/` folder and its own series folder to `sys.path`, then `from engine import *` and `from cast import *`.
 - Use the drawing helpers in `engine/engine.py`: `person`, `tag`, `speech`, `town`, `room`, `hill`, `sky`, `sun`, `moon`, `stars`, `heart` and the rest.
 - Give each scene its own visuals that match the line, and animate the story's key moment, the way the counters and shrinking work in earlier stories.
-- Output goes to `videos/NN_<slug>.mp4`. Render with:
+- Output goes to `videos/sNN_<slug>_pN.mp4`. For example, Part 2 of series 01 "lost_shadow" is `videos/s01_lost_shadow_p2.mp4`. Render with:
 ```bash
-python3 stories/sNN_<slug>.py
+python3 series/NN_<slug>/partN.py
 ```
 The script prints the duration in seconds. If it's 60 or more, shorten pauses or lines, or pass `speed=1.08` to `build(...)`, and render again.
 
@@ -32,28 +56,31 @@ The script prints the duration in seconds. If it's 60 or more, shorten pauses or
 - Make sure no character or caption is cut off at the edges and no speech bubble is off-screen. Fix any problems and render again.
 - Confirm the video is 1080x1920 and shorter than 60 seconds:
 ```bash
-ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 videos/NN_<slug>.mp4
+ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 videos/sNN_<slug>_pN.mp4
 ```
 
 ## 5. Save it to GitHub
-Commit the story file and the MP4 to `main`, then push.
+Commit the series folder (the plan, the cast and the part file) and the MP4 to `main`, then push.
 
 ## 6. Upload it
 Use the Windsor.ai YouTube `upload_video` action with:
 - **account:** `206826`
-- **video_url:** `https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/main/videos/NN_<slug>.mp4`
+- **video_url:** `https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/main/videos/sNN_<slug>_pN.mp4`
 - **privacy_status:** `public`
 - **made_for_kids:** `false`
 - **category_id:** `24` (Entertainment)
-- **title:** under 70 characters, starting "In this town, …" and ending with `#shorts`
-- **description:** a 1–2 line hook, then hashtags: `#inthistown #animation #storytime #shorts` plus 2–3 that fit the story
+- **title:** under 70 characters, as "In this town, … | Part N" followed by `#shorts`. All four parts start with the same "In this town, …" phrase so they're easy to find as a set.
+- **description:** a 1–2 line hook; then, for Parts 2–4, a line reading "Part 1: <url>" with a link to each earlier part; then hashtags: `#inthistown #animation #storytime #shorts` plus 2–3 that fit the story
 - **tags:** 6–10 relevant tags
+
+### Link the previous part to this one
+For Parts 2–4, after a successful upload, add a line "▶ Part N: <new url>" to the end of the previous part's description with `update_video_details`. Send the previous part's full existing description with the line added: it's stored in `uploads.json`. This lets viewers move forward through the series.
 
 ### Add it to the playlist
 Right after a successful upload, including a queued video, add the new video to the channel's **IN THIS TOWN** playlist. Use the Windsor.ai YouTube `add_video_to_playlist` action with account `206826`, playlist_id `PLbaVQetPetT4` and the new video_id. If that fails, still record the upload, note the error in the summary, and try again next run. A video already in the playlist is not added twice.
 
 ## 7. Record it
-- Add an entry to `uploads.json` with `n`, `slug`, `title`, `premise` (one line), `video_id`, `url`, `date` and `in_playlist` (true or false).
+- Add an entry to `uploads.json` with `n`, `series` (for example "01_lost_shadow"), `part` (1–4), `slug`, `title`, `description`, `premise` (one line), `video_id`, `url`, `date` and `in_playlist` (true or false).
 - Commit and push.
 
 ## 8. Reply to comments (every run, even when no new video is made)
