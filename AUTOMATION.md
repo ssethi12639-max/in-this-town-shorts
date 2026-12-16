@@ -49,8 +49,11 @@ Use the Windsor.ai YouTube `upload_video` action with:
 - **description:** a 1–2 line hook, then hashtags: `#inthistown #animation #storytime #shorts` plus 2–3 that fit the story
 - **tags:** 6–10 relevant tags
 
+### Add it to the playlist
+Right after a successful upload, including a queued video, add the new video to the channel's **IN THIS TOWN** playlist. Use the Windsor.ai YouTube `add_video_to_playlist` action with account `206826`, playlist_id `PLbaVQetPetT4` and the new video_id. If that fails, still record the upload, note the error in the summary, and try again next run. A video already in the playlist is not added twice.
+
 ## 7. Record it
-- Add an entry to `uploads.json` with `n`, `slug`, `title`, `premise` (one line), `video_id`, `url` and `date`.
+- Add an entry to `uploads.json` with `n`, `slug`, `title`, `premise` (one line), `video_id`, `url`, `date` and `in_playlist` (true or false).
 - Commit and push.
 
 ## 8. Reply to comments (every run, even when no new video is made)
