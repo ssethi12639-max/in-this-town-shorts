@@ -5,3 +5,4 @@ OKAFOR = dict(body="#2f7a4f", skin="#7a4a30", hair="#1a1a1a", hair_style="short"
 # The runaway shadow: draw with MAYA's shape, all dark, with two small white eyes.
 SHADOW = dict(body="#15131c", skin="#15131c", hair="#15131c", hair_style="long", legs="#15131c")
 TOWNSFOLK = ["#6a9c5b", "#b5523f", "#5b6fb0", "#c9a23a", "#4aa3a0"]
+VOICE = "af_heart"  # Maya narrates every part
