@@ -48,5 +48,28 @@
     "error": "Skipped at the owner's request: series start instead (2026-12-16). Never upload.",
     "date": null,
     "skipped": true
+  },
+  {
+    "n": 4,
+    "series": "01_lost_shadow",
+    "part": 1,
+    "slug": "lost_shadow_p1",
+    "title": "In this town, your shadow shows your future 👤 | Part 1 #shorts",
+    "description": "On my 12th birthday, I stepped into the sun… and I had no shadow at all. That night, I found out why. 🌙\n\n#inthistown #animation #storytime #mystery #shadow #shorts",
+    "tags": [
+      "in this town",
+      "animated story",
+      "mystery",
+      "shadow",
+      "animation",
+      "storytime",
+      "series",
+      "shorts"
+    ],
+    "premise": "Shadows show who you'll be in 10 years; Maya turns 12 and has no shadow, then sees it running away at night.",
+    "video_id": "ecbbkY2vveY",
+    "url": "https://www.youtube.com/watch?v=ecbbkY2vveY",
+    "date": "2026-12-17",
+    "in_playlist": true
   }
 ]
