@@ -55,7 +55,7 @@
     "part": 1,
     "slug": "lost_shadow_p1",
     "title": "In this town, your shadow shows your future 👤 | Part 1 #shorts",
-    "description": "On my 12th birthday, I stepped into the sun… and I had no shadow at all. That night, I found out why. 🌙\n\n#inthistown #animation #storytime #mystery #shadow #shorts",
+    "description": "On my 12th birthday, I stepped into the sun… and I had no shadow at all. That night, I found out why. 🌙\n\n#inthistown #animation #storytime #mystery #shadow #shorts\n\n▶ Part 2: https://www.youtube.com/watch?v=83lAMWGC2m4",
     "tags": [
       "in this town",
       "animated story",
@@ -70,6 +70,29 @@
     "video_id": "ecbbkY2vveY",
     "url": "https://www.youtube.com/watch?v=ecbbkY2vveY",
     "date": "2026-12-17",
+    "in_playlist": true
+  },
+  {
+    "n": 5,
+    "series": "01_lost_shadow",
+    "part": 2,
+    "slug": "lost_shadow_p2",
+    "title": "In this town, your shadow shows your future 👤 | Part 2 #shorts",
+    "description": "I followed my runaway shadow through the night. It led me to the old clock tower… and wrote two words on the glass. 🕰️\n\nPart 1: https://www.youtube.com/watch?v=ecbbkY2vveY\n\n#inthistown #animation #storytime #mystery #shadow #shorts",
+    "tags": [
+      "in this town",
+      "animated story",
+      "mystery",
+      "shadow",
+      "animation",
+      "storytime",
+      "series",
+      "shorts"
+    ],
+    "premise": "Maya follows her shadow lamp to lamp; Mr. Okafor warns it's gone forever after the 4th sunrise; at the clock tower it writes DON'T LOOK, and she sees her future self crying.",
+    "video_id": "83lAMWGC2m4",
+    "url": "https://www.youtube.com/watch?v=83lAMWGC2m4",
+    "date": "2026-12-18",
     "in_playlist": true
   }
 ]
