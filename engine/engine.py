@@ -409,35 +409,139 @@ def duck(music_sig, voice, amount=0.45):
 
 # ---------------------------------------------------------------- build
 class Scene:
-    def __init__(self, lines, draw, pad=0.35, cam=(1.0, 1.06), gy=1180, zoom=1.2):
+    def __init__(self, lines, draw, pad=0.35, cam=(1.0, 1.06), gy=1180, zoom=1.2,
+                 mood=None, sfx=None, fx=None, fade_in="black", lead=0.0):
+        """lines: a str, or a list of str / (text, voice) / (text, voice, fx) where fx is "deep", "echo" or "deep+echo".
+        draw(ctx, t, S).  mood: this scene's music mood (cross-fades with its neighbours).
+        sfx: [(seconds into the scene, signal, gain)].  fx(ctx, t, S): drawn over everything (glitches, flashes, titles).
+        fade_in: "black", "white" or None.  lead: seconds of silence before the first line."""
         self.gy, self.zoom = gy, zoom
-        """lines: list of (text, voice) or a str; draw(ctx, t, S)."""
         self.lines = [lines] if isinstance(lines, (str, tuple)) else lines
         self.draw, self.pad, self.cam = draw, pad, cam
+        self.mood, self.sfx, self.fx, self.fade_in, self.lead = mood, sfx or [], fx, fade_in, lead
+
+def voice_fx(a, fx):
+    """'deep' lowers the pitch (and slows it a little); 'echo' adds a roomy, mysterious echo."""
+    for f in (fx or "").split("+"):
+        if f == "deep":
+            n = int(len(a)/0.8); a = np.interp(np.arange(n)*0.8, np.arange(len(a)), a).astype(np.float32)
+        elif f == "echo":
+            out = np.zeros(len(a) + int(0.5*SR), np.float32)
+            for d, g in ((0, 1.0), (0.09, 0.32), (0.19, 0.2), (0.31, 0.12)):
+                i = int(d*SR); out[i:i + len(a)] += a*g
+            a = out/max(1.0, np.abs(out).max()/0.95)
+    return a
+
+def _smooth(x, k):
+    c = np.cumsum(np.r_[0, x]); h = k//2
+    i0 = np.clip(np.arange(len(x)) - h, 0, len(x)); i1 = np.clip(np.arange(len(x)) + h, 0, len(x))
+    return (c[i1] - c[i0])/np.maximum(1, i1 - i0)
+
+# ---------------------------------------------------------------- sound effects (all synthesized)
+def sfx_chime():
+    """A soft computer start-up chime."""
+    out = np.zeros(int(2.2*SR), np.float32)
+    for k, m in enumerate((60, 67, 72, 76)):
+        f = 440*2**((m - 69)/12); i = int(k*0.07*SR); t = np.arange(len(out) - i)/SR
+        out[i:] += (np.sin(2*np.pi*f*t) + 0.3*np.sin(4*np.pi*f*t))*np.exp(-t*2.2)*np.minimum(1, t/0.01)*0.25
+    return out/np.abs(out).max()*0.8
+def sfx_click():
+    t = np.arange(int(0.05*SR))/SR
+    return (np.sin(2*np.pi*1800*t)*np.exp(-t*160)*0.7).astype(np.float32)
+def sfx_glitch(dur=0.6, seed=4):
+    rnd = np.random.default_rng(seed); n = int(dur*SR); out = np.zeros(n, np.float32); i = 0
+    while i < n:
+        L = int(rnd.uniform(0.02, 0.08)*SR); f = rnd.uniform(80, 900); t = np.arange(L)/SR
+        seg = np.sign(np.sin(2*np.pi*f*t))*0.5 + rnd.standard_normal(L)*0.4
+        seg = np.round(seg*4)/4   # bit-crush
+        out[i:i + L] += seg[:max(0, min(L, n - i))]*(rnd.random() > 0.25); i += L
+    return out*0.6
+def sfx_whoosh(dur=1.0, up=True, seed=5):
+    rnd = np.random.default_rng(seed); n = int(dur*SR); x = rnd.standard_normal(n)
+    k = np.linspace(0.02, 0.4, n) if up else np.linspace(0.4, 0.02, n)
+    y = np.zeros(n); acc = 0.0
+    for j in range(0, n, 64):   # cheap moving low-pass with a changing cutoff
+        a = k[j]; seg = x[j:j + 64]
+        for v in range(len(seg)): acc += a*(seg[v] - acc); y[j + v] = acc
+    env = np.sin(np.linspace(0, np.pi, n))**1.5
+    y = y*env; return (y/np.abs(y).max()*0.7).astype(np.float32)
+def sfx_boom(dur=2.0):
+    t = np.arange(int(dur*SR))/SR; f = 32 + 60*np.exp(-t*6)
+    rnd = np.random.default_rng(2); nz = np.convolve(rnd.standard_normal(len(t)), np.ones(40)/40, "same")
+    y = np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t*1.8) + nz*np.exp(-t*4)*0.8
+    return (y/np.abs(y).max()*0.9).astype(np.float32)
+def sfx_rumble(dur=3.0, seed=6):
+    rnd = np.random.default_rng(seed); n = int(dur*SR)
+    y = np.convolve(rnd.standard_normal(n), np.ones(120)/120, "same")
+    y *= np.minimum(1, np.arange(n)/(0.3*SR))*np.minimum(1, (n - np.arange(n))/(0.5*SR))
+    return (y/np.abs(y).max()*0.8).astype(np.float32)
+def sfx_shimmer(dur=2.0, seed=7):
+    """Sparkly magic rising tones."""
+    rnd = np.random.default_rng(seed); n = int(dur*SR); out = np.zeros(n, np.float32)
+    for k in range(18):
+        m = 76 + rnd.integers(0, 14); f = 440*2**((m - 69)/12); i = int(k/18*dur*0.8*SR); t = np.arange(n - i)/SR
+        out[i:] += np.sin(2*np.pi*f*t)*np.exp(-t*4)*0.2
+    return out/np.abs(out).max()*0.6
+
+# ---------------------------------------------------------------- screen effects for Scene.fx
+def flash(ctx, a, color=(1, 1, 1)):
+    if a > 0: ctx.set_source_rgba(*color, clamp(a)); ctx.paint()
+
+def glitch(ctx, k, seed=0):
+    """Digital glitch over the current frame: shifted slices and RGB-tinted bars. k = 0..1 strength."""
+    if k <= 0: return
+    src = ctx.get_target(); cp = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    c2 = cairo.Context(cp); c2.set_source_surface(src, 0, 0); c2.paint()
+    rnd = random.Random(seed)
+    for i in range(int(4 + 16*k)):
+        y = rnd.uniform(0, H); h = rnd.uniform(8, 140); dx = rnd.uniform(-1, 1)*120*k
+        ctx.save(); ctx.rectangle(0, y, W, h); ctx.clip(); ctx.set_source_surface(cp, dx, 0); ctx.paint()
+        ctx.set_source_rgba(*rnd.choice(((0, 1, 1), (1, 0, 1), (1, 1, 1))), 0.18*k); ctx.paint(); ctx.restore()
 
 def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70, mood=None):
     """mood=None keeps the original soft pad; 'upbeat', 'suspense' or 'emotional' add drums and bass."""
     audio_parts = []; t0 = 0.0
     for sc in scenes:
-        sc.wt = []; sc.start = t0; local = 0.0; segs = []
+        sc.wt = []; sc.start = t0; local = sc.lead; segs = [np.zeros(int(sc.lead*SR), np.float32)]
         for ln in sc.lines:
-            txt, v = (ln, default_voice) if isinstance(ln, str) else ln
-            a = tts(txt, v, speed)
+            if isinstance(ln, str): txt, v, fx = ln, default_voice, None
+            else: txt, v, fx = (tuple(ln) + (None,))[:3]
+            a = voice_fx(tts(txt, v, speed), fx)
             d = len(a)/SR
             sc.wt += word_timeline(txt, local, d)
             segs.append(a); gap = np.zeros(int(0.18*SR), np.float32); segs.append(gap)
             local += d + 0.18
-        sc.dur = local - 0.18 + sc.pad
+        sc.dur = (local - 0.18 if sc.lines else local) + sc.pad
         aud = np.concatenate(segs)[: int(sc.dur*SR)]
         aud = np.pad(aud, (0, int(sc.dur*SR) - len(aud)))
         audio_parts.append(aud); t0 += sc.dur
     total = t0 + 0.6
     voice = np.concatenate(audio_parts + [np.zeros(int(0.6*SR), np.float32)])
-    if mood:
-        mus = duck(music_mood(len(voice)/SR, chords, mood=mood, bpm=bpm)[:len(voice)], voice)
+    n = len(voice)
+    if any(sc.mood for sc in scenes):
+        bpm_for = {"upbeat": 106, "suspense": 86, "emotional": 74}
+        if mood: bpm_for[mood] = bpm
+        key = [sc.mood or mood for sc in scenes]
+        mus = np.zeros(n, np.float32)
+        for m in set(key):
+            w = np.zeros(n, np.float32)
+            for sc, k in zip(scenes, key):
+                if k == m: w[int(sc.start*SR): int((sc.start + sc.dur)*SR) + (int(0.6*SR) + 1 if sc is scenes[-1] else 0)] = 1
+            w = _smooth(w, int(0.8*SR))
+            sig = music_mood(n/SR, chords, mood=m, bpm=bpm_for[m]) if m else music(n/SR, chords, bpm=bpm)*1.3
+            mus += w*sig[:n]
+        fade = int(1.2*SR); mus[-fade:] *= np.linspace(1, 0, fade)
+        mus = duck(mus, voice)
+    elif mood:
+        mus = duck(music_mood(n/SR, chords, mood=mood, bpm=bpm)[:n], voice)
     else:
-        mus = music(len(voice)/SR, chords, bpm=bpm)[:len(voice)]
-    mixd = voice*0.95 + mus
+        mus = music(n/SR, chords, bpm=bpm)[:n]
+    fxa = np.zeros(n, np.float32)
+    for sc in scenes:
+        for at, sig, g in sc.sfx:
+            i = int((sc.start + at)*SR); e = min(n, i + len(sig))
+            if 0 <= i < n: fxa[i:e] += sig[:e - i]*g
+    mixd = voice*0.95 + mus + fxa
     mixd = mixd / max(1.0, np.abs(mixd).max()/0.98)
     wav = out_path.replace(".mp4", ".wav"); sf.write(wav, mixd, SR)
 
@@ -465,9 +569,12 @@ def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70, 
         draw_caption(ctx, sc.wt, t)
         if title:
             text(ctx, title, W/2, 200, 52, "#ffffff", stroke="#0b0b12", stroke_w=10)
+        if sc.fx: sc.fx(ctx, t, sc)
         # transition flash in
-        if t < 0.2 and sc is not scenes[0]:
+        if sc is not scenes[0] and sc.fade_in == "black" and t < 0.2:
             ctx.set_source_rgba(0, 0, 0, 1 - t/0.2); ctx.paint()
+        elif sc is not scenes[0] and sc.fade_in == "white" and t < 0.45:
+            ctx.set_source_rgba(1, 1, 1, 1 - t/0.45); ctx.paint()
         if T > total - 0.6:
             ctx.set_source_rgba(0, 0, 0, clamp((T - (total-0.6))/0.6)); ctx.paint()
         surf.flush(); proc.stdin.write(bytes(surf.get_data()))

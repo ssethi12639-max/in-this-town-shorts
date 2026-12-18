@@ -355,6 +355,15 @@ def face_decals(expr, t, seed=0, talking=False, skin="#f2c9a0", look=0.0, glasse
     """Big expressive cartoon eyes (white, pupil, shine), brows and mouth on the head's front."""
     ink = (0.12, 0.11, 0.15, 1.0); D = []
     blink = ((t + seed*1.37) % 3.4) < 0.12
+    if expr == "simple":   # a plain, friendly face: two dark ovals and a smile
+        for s in (-1, 1): D.append(("+z", ell(s*0.17, 0.06, 0.05, 0.085) if not blink else rect(s*0.17, 0.05, 0.1, 0.03), ink))
+        D.append(("+z", arc_strip(0, -0.06, 0.16, 1.15*math.pi, 1.85*math.pi, 0.04), ink))
+        return D
+    if expr.startswith("glow"):   # menacing glowing slit eyes; "glow:#hex" picks the colour
+        c = expr.split(":")[1] if ":" in expr else "#c45cff"
+        for s in (-1, 1):
+            D.append(("+z", [(s*0.06, 0.02), (s*0.34, 0.12), (s*0.32, 0.0), (s*0.08, -0.06)], c, {"emissive": True}))
+        return D
     px = look*0.03
     for s in (-1, 1):
         ex, ey = s*0.19, 0.05
@@ -425,14 +434,15 @@ def hair_boxes(world, Hm, style, hair):
 def blocky(world, x, z, t=0.0, yaw=0.0, scale=1.0, y=0.0, body="#e0614f", skin="#f2c9a0", hair="#3a2a22",
            hair_style="short", legs="#2e3550", shoes="#2b2b33", expr="neutral", walk=0.0, arms="down", look=0.0,
            talking=False, seed=0, bob=True, extra=None, shadow=True, alpha=1.0, lie=0.0,
-           sleeves="short", hat=None, hat_col="#c94a4a", glasses=False, backpack=None, collar=True):
+           sleeves="short", hat=None, hat_col="#c94a4a", glasses=False, backpack=None, collar=True, emissive=False):
     """A blocky character standing at (x, z). Returns the world point just above its head.
 
     arms: "down", "up", "wave", "out" (pointing forward), "spread", "face" (hands to face), "hold",
           or a (left, right) pair.  walk: pass t (or t*speed) while walking to swing legs and arms.
     lie:  0..1 tips the character over backwards (fainting, lying in bed).
     sleeves: "short" (t-shirt, skin forearms) or "long".  hat: None, "cap" or "beanie".
-    backpack: a colour, or None.  glasses: True/False.
+    backpack: a colour, or None.  glasses: True/False.  emissive: True for a glowing, unshaded figure.
+    expr also takes "simple" (plain dot-eyes and smile) and "glow" / "glow:#hex" (glowing slit eyes, no mouth).
     """
     if shadow: blob_shadow(world, x, z, 1.4*scale)
     R = T(x, y, z) @ Ry(yaw) @ S(scale) @ Rx(-lie*math.pi/2)
@@ -440,12 +450,12 @@ def blocky(world, x, z, t=0.0, yaw=0.0, scale=1.0, y=0.0, body="#e0614f", skin="
     sw = math.sin(walk*5)*0.6 if walk else 0.0
     for s in (-1, 1):
         Lg = R @ T(s*0.5, 2.0, 0) @ Rx(s*sw)
-        world.add_box(Lg @ T(0, -0.9, 0) @ S(0.95, 1.8, 1.0), legs, alpha=alpha)
-        world.add_box(Lg @ T(0, -1.85, 0.08) @ S(1.0, 0.32, 1.2), shoes, alpha=alpha)
+        world.add_box(Lg @ T(0, -0.9, 0) @ S(0.95, 1.8, 1.0), legs, alpha=alpha, emissive=emissive)
+        world.add_box(Lg @ T(0, -1.85, 0.08) @ S(1.0, 0.32, 1.2), shoes, alpha=alpha, emissive=emissive)
     dec = []
     if collar: dec.append(("+z", [(-0.16, 0.5), (0.16, 0.5), (0.0, 0.3)], skin))
-    world.add_box(R @ T(0, 3.0 + b, 0) @ S(2.0, 2.0, 1.0), body, decals=dec, alpha=alpha)
-    world.add_box(R @ T(0, 2.06 + b, 0) @ S(2.03, 0.18, 1.03), mix(legs, "#000000", 0.35), alpha=alpha)   # belt
+    world.add_box(R @ T(0, 3.0 + b, 0) @ S(2.0, 2.0, 1.0), body, decals=dec, alpha=alpha, emissive=emissive)
+    world.add_box(R @ T(0, 2.06 + b, 0) @ S(2.03, 0.18, 1.03), mix(legs, "#000000", 0.35), alpha=alpha, emissive=emissive)   # belt
     for s in (-1, 1):
         mode = arms if isinstance(arms, str) else arms[0 if s < 0 else 1]
         rx, rz = (-s*sw*0.8, 0.0)
@@ -458,15 +468,15 @@ def blocky(world, x, z, t=0.0, yaw=0.0, scale=1.0, y=0.0, body="#e0614f", skin="
         elif mode == "hold": rx = -1.1
         A = R @ T(s*1.5, 3.85 + b, 0) @ Rz(rz) @ Rx(rx)
         if sleeves == "short":
-            world.add_box(A @ T(0, -0.42, 0) @ S(0.92, 0.95, 0.97), body, alpha=alpha)
-            world.add_box(A @ T(0, -1.3, 0) @ S(0.84, 0.85, 0.88), skin, alpha=alpha)
+            world.add_box(A @ T(0, -0.42, 0) @ S(0.92, 0.95, 0.97), body, alpha=alpha, emissive=emissive)
+            world.add_box(A @ T(0, -1.3, 0) @ S(0.84, 0.85, 0.88), skin, alpha=alpha, emissive=emissive)
         else:
-            world.add_box(A @ T(0, -0.85, 0) @ S(0.9, 1.8, 0.95), body, alpha=alpha)
-        world.add_box(A @ T(0, -1.92, 0) @ S(0.86, 0.42, 0.9), skin, alpha=alpha)
-    world.add_box(R @ T(0, 4.1 + b, 0) @ S(0.7, 0.3, 0.6), skin, alpha=alpha)      # neck
+            world.add_box(A @ T(0, -0.85, 0) @ S(0.9, 1.8, 0.95), body, alpha=alpha, emissive=emissive)
+        world.add_box(A @ T(0, -1.92, 0) @ S(0.86, 0.42, 0.9), skin, alpha=alpha, emissive=emissive)
+    world.add_box(R @ T(0, 4.1 + b, 0) @ S(0.7, 0.3, 0.6), skin, alpha=alpha, emissive=emissive)      # neck
     Hm = R @ T(0, 4.85 + b, 0) @ Ry(look*0.6)
     world.add_mesh(Hm @ S(1.45, 1.35, 1.3), HEAD_V, HEAD_F, skin, decal_face=0,
-                   decals=face_decals(expr, t, seed, talking, skin, look, glasses), alpha=alpha)
+                   decals=face_decals(expr, t, seed, talking, skin, look, glasses), alpha=alpha, emissive=emissive)
     if hat == "cap":
         world.add_box(Hm @ T(0, 0.78, -0.02) @ S(1.55, 0.42, 1.4), hat_col); world.add_box(Hm @ T(0, 0.62, 0.95) @ S(1.4, 0.12, 0.7), hat_col)
         if hair_style == "long": hair_boxes(world, Hm, "long", hair)
@@ -475,12 +485,26 @@ def blocky(world, x, z, t=0.0, yaw=0.0, scale=1.0, y=0.0, body="#e0614f", skin="
     else:
         hair_boxes(world, Hm, hair_style, hair)
     if backpack:
-        world.add_box(R @ T(0, 3.1 + b, -0.75) @ S(1.6, 1.7, 0.55), backpack, alpha=alpha)
+        world.add_box(R @ T(0, 3.1 + b, -0.75) @ S(1.6, 1.7, 0.55), backpack, alpha=alpha, emissive=emissive)
     if extra: extra(world, R, Hm, b)
     top = R @ np.array([0, 6.0 + b, 0, 1.0])
     return tuple(top[:3])
 
 # ---------------------------------------------------------------- 2D overlays anchored to 3D points
+def glow2d(ctx, x, y, r, color="#ffffff", a=0.8):
+    """A soft additive light blob on screen."""
+    c = rgba(color); g = cairo.RadialGradient(x, y, 0, x, y, max(1, r))
+    g.add_color_stop_rgba(0, c[0], c[1], c[2], a); g.add_color_stop_rgba(0.35, c[0], c[1], c[2], a*0.45); g.add_color_stop_rgba(1, c[0], c[1], c[2], 0)
+    ctx.save(); ctx.set_operator(cairo.OPERATOR_ADD); ctx.set_source(g); ctx.arc(x, y, r, 0, 2*math.pi); ctx.fill(); ctx.restore()
+
+def glow3d(world, p, r, color="#ffffff", a=0.8, depth=False):
+    """A light glow of world radius r at point p. depth=True sorts it among the 3D objects (nearer things cover it);
+    otherwise it is drawn over everything."""
+    def f(ctx):
+        x, y, d = world.cam.project(p)
+        if d > 0: glow2d(ctx, x, y, world.cam.scale_at(p, r), color, a)
+    world.add_custom(p, f) if depth else world.after(f)
+
 def tag3d(world, p, s, size=56, **kw):
     def f(ctx):
         x, y, d = world.cam.project(p)
