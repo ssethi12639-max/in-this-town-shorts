@@ -356,6 +356,57 @@ def music(total, chords, bpm=70, vol=0.10, seed=1):
     out[:int(0.5*SR)] *= np.linspace(0, 1, int(0.5*SR))
     return out / (np.abs(out).max() + 1e-6) * vol
 
+def _kick(n):
+    t = np.arange(n)/SR; f = 45 + 80*np.exp(-t*30)
+    return (np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t*9)).astype(np.float32)
+def _snare(n, rnd):
+    t = np.arange(n)/SR
+    return ((rnd.standard_normal(n)*0.6 + np.sin(2*np.pi*185*t)*0.5)*np.exp(-t*22)).astype(np.float32)
+def _hat(n, rnd):
+    t = np.arange(n)/SR; x = rnd.standard_normal(n); x = np.diff(x, prepend=0)
+    return (x*np.exp(-t*70)*0.35).astype(np.float32)
+def _bass(f, n):
+    t = np.arange(n)/SR
+    w = sum(np.sin(2*np.pi*f*k*t)/k for k in (1, 2, 3, 4))
+    return (w*np.minimum(1, t/0.01)*np.exp(-t*2.5)).astype(np.float32)
+
+def music_mood(total, chords, mood="upbeat", bpm=100, vol=0.13, seed=1):
+    """Pad + bass + synthesized drums. mood: 'upbeat' (bouncy game-like beat),
+    'suspense' (heartbeat kick, ticking, low drone), 'emotional' (soft pad, light pulse)."""
+    rnd = np.random.default_rng(seed)
+    n = int(total*SR); out = music(total, chords, bpm=bpm, vol=1.0, seed=seed)*0.55
+    beat = 60/bpm; nb = int(total/beat) + 1
+    kick, sn, hat = _kick(int(0.35*SR)), _snare(int(0.25*SR), rnd), _hat(int(0.08*SR), rnd)
+    def put(sig, at, g):
+        i = int(at*SR); e = min(n, i + len(sig))
+        if i < n: out[i:e] += sig[:e - i]*g
+    for b in range(nb):
+        at = b*beat; bar_pos = b % 4; ch = chords[(b//4) % len(chords)]
+        root = 440*2**((ch[0] - 12 - 69)/12)
+        if mood == "upbeat":
+            if bar_pos in (0, 2): put(kick, at, 0.9)
+            if bar_pos == 2: put(kick, at + beat*0.75, 0.5)
+            if bar_pos in (1, 3): put(sn, at, 0.45)
+            put(hat, at, 0.5); put(hat, at + beat/2, 0.35)
+            put(_bass(root, int(beat*0.5*SR)), at, 0.35); put(_bass(root, int(beat*0.5*SR)), at + beat/2, 0.25)
+        elif mood == "suspense":
+            if bar_pos == 0: put(kick, at, 0.8); put(kick, at + beat*0.35, 0.55)
+            put(hat, at, 0.25)
+            if bar_pos == 0: put(_bass(root, int(beat*4*SR)), at, 0.3)
+        else:  # emotional
+            if bar_pos == 0: put(kick, at, 0.35)
+            if bar_pos == 0: put(_bass(root, int(beat*4*SR)), at, 0.22)
+            put(hat, at + beat/2, 0.12)
+    fade = int(1.2*SR); out[-fade:] *= np.linspace(1, 0, fade)
+    out[:int(0.3*SR)] *= np.linspace(0, 1, int(0.3*SR))
+    return out/(np.abs(out).max() + 1e-6)*vol
+
+def duck(music_sig, voice, amount=0.45):
+    """Lower the music while the narrator speaks."""
+    env = np.abs(voice); k = int(0.15*SR)
+    env = np.convolve(env, np.ones(k)/k, mode="same"); env = np.clip(env/0.03, 0, 1)
+    return music_sig*(1 - amount*env)
+
 # ---------------------------------------------------------------- build
 class Scene:
     def __init__(self, lines, draw, pad=0.35, cam=(1.0, 1.06), gy=1180, zoom=1.2):
@@ -364,7 +415,8 @@ class Scene:
         self.lines = [lines] if isinstance(lines, (str, tuple)) else lines
         self.draw, self.pad, self.cam = draw, pad, cam
 
-def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70):
+def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70, mood=None):
+    """mood=None keeps the original soft pad; 'upbeat', 'suspense' or 'emotional' add drums and bass."""
     audio_parts = []; t0 = 0.0
     for sc in scenes:
         sc.wt = []; sc.start = t0; local = 0.0; segs = []
@@ -381,7 +433,10 @@ def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70):
         audio_parts.append(aud); t0 += sc.dur
     total = t0 + 0.6
     voice = np.concatenate(audio_parts + [np.zeros(int(0.6*SR), np.float32)])
-    mus = music(len(voice)/SR, chords, bpm=bpm)[:len(voice)]
+    if mood:
+        mus = duck(music_mood(len(voice)/SR, chords, mood=mood, bpm=bpm)[:len(voice)], voice)
+    else:
+        mus = music(len(voice)/SR, chords, bpm=bpm)[:len(voice)]
     mixd = voice*0.95 + mus
     mixd = mixd / max(1.0, np.abs(mixd).max()/0.98)
     wav = out_path.replace(".mp4", ".wav"); sf.write(wav, mixd, SR)

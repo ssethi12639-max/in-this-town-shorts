@@ -42,15 +42,32 @@ Write the plan once, then **follow it** on later days. Small improvements are fi
 - **Never mention parts inside the video:** no "Part 2 tomorrow", "to be continued", "follow for part 2" or similar narration, and no "PART N OF 4" badge or any other on-screen part label. Don't pass `title=` to `build(...)`. The story should speak for itself.
 - **Characters:** import `cast.py`, and reuse the series' settings and visual motifs so it all looks like one story.
 
-## 3. Animate it
-- Create `series/NN_<slug>/partN.py` by copying the structure of an existing story file (`stories/s01_seven_words.py` is a good model). It must add the repo's `engine/` folder and its own series folder to `sys.path`, then `from engine import *` and `from cast import *`.
-- Use the drawing helpers in `engine/engine.py`: `person`, `tag`, `speech`, `town`, `room`, `hill`, `sky`, `sun`, `moon`, `stars`, `heart` and the rest.
-- Give each scene its own visuals that match the line, and animate the story's key moment, the way the counters and shrinking work in earlier stories.
-- Output goes to `videos/sNN_<slug>_pN.mp4`. For example, Part 2 of series 01 "lost_shadow" is `videos/s01_lost_shadow_p2.mp4`. Render with:
-```bash
-python3 series/NN_<slug>/partN.py
-```
-The script prints the duration in seconds. If it's 60 or more, shorten pauses or lines, or pass `speed=1.08` to `build(...)`, and render again.
+## 3. Animate it (blocky 3D style)
+**From Series 02 onward, every part uses the blocky 3D style in `engine/engine3d.py`.** These are original chunky block characters and simple 3D sets with a moving camera. Series 01, *The Lost Shadow*, finishes in the original flat 2D style so it stays consistent.
+
+- **The part file:** create `series/NN_<slug>/partN.py`. It adds the repo's `engine/` folder and its own series folder to `sys.path`, then runs `from engine import *`, `from engine3d import *` and `from cast import *`. Use `engine/example_3d.py` as the model.
+- **The cast:** in `cast.py`, characters are dicts of `body`, `skin`, `hair`, `hair_style` (`short`, `long`, `bun`, `spiky` or `bald`) and `legs`, passed to `blocky(world, x, z, t, **CHAR, ...)`. Keep the colours identical across all four parts.
+- **Each scene function:**
+  1. `scene_bg(ctx, mood, t)`, where mood is `day`, `sunset` or `night`.
+  2. Build a camera, `cam = lerp_cam((eye0, target0), (eye1, target1), t/S.dur)`, so the camera always moves a little: a slow push-in, pan or orbit. Never use a frozen shot.
+  3. `w = world_for(mood, cam)`.
+  4. Add the set: `baseplate`, `road`, `house`, `tree`, `lamp_post` or `block`.
+  5. Add the characters with `blocky(...)`.
+  6. Add 2D extras with `tag3d` or `speech3d`, or a custom `w.after(fn)`.
+  7. `w.render(ctx)`.
+- **Wrap scenes with `Scene3D(...)`,** not `Scene`, so the 2D zoom is off.
+- **Framing:** the camera target sits at about y 3–4.6 and the camera 7–22 units away. Use 7–9 for close-ups on one face and 16–22 for wide shots. Keep everyone inside x ±5 at 20 units away (±2 at 8 units), or they're cut off at the sides.
+- **Acting:**
+  - `expr`: happy, smile, laugh, sad, cry, worried, surprised, angry, closed or neutral.
+  - `arms`: down, up, wave, out, spread, face, hold, or a (left, right) pair.
+  - `walk=t` while walking, `talking=True` while that character speaks, `look=-1..1` to turn the head, and `lie=1` to lie down.
+  - `extra=fn(world, R, Hm, b)` adds props in the character's own frame.
+- **Music:** pass `mood="upbeat"`, `"suspense"` or `"emotional"` with a fitting `bpm` (upbeat 100–115, suspense 80–90, emotional 70–80) to `build(...)`. The music then has drums and bass and dips under the narration. Pick the mood per part to match the story.
+- **Rendering:**
+  - Output goes to `videos/sNN_<slug>_pN.mp4`. For example, Part 2 of series 02 "rainbow_rule" is `videos/s02_rainbow_rule_p2.mp4`.
+  - Render with `python3 series/NN_<slug>/partN.py`.
+  - The script prints the duration in seconds. If it's 60 or more, shorten pauses or lines, or pass `speed=1.08` to `build(...)`, and render again.
+- **Never imitate a real game, brand or channel:** no logos, game names, UI or trademarked characters. The look is our own blocky style.
 
 ## 4. Check it
 - Pull 6–8 frames with ffmpeg and look at them.
