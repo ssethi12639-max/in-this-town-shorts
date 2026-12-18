@@ -141,8 +141,40 @@ class World:
                     dc = (*dc[:3], rgba(d[2])[3]*opts.get("alpha", 1.0)*alpha)
                     self.objs.append((key - 1e-3*k, self.cam.to_cam(wp), dc, False))
 
+    def add_mesh(self, M, verts, faces, color, decal_face=None, decals=None, emissive=False, stroke=True, alpha=1.0, colors=None):
+        """Any convex shape: verts are local points, faces are index lists.
+        decals (uv shapes like add_box's '+z' decals) go on face number decal_face, which must face +z."""
+        V = np.c_[np.asarray(verts, float), np.ones(len(verts))].T
+        P = (M @ V)[:3].T; ctr = P.mean(0); E = self.cam.E
+        for fi, idx in enumerate(faces):
+            pts = P[idx]; fc = pts.mean(0)
+            n = np.cross(pts[1] - pts[0], pts[2] - pts[0]); nn = np.linalg.norm(n)
+            if nn < 1e-9: continue
+            n /= nn
+            if np.dot(n, fc - ctr) < 0: n = -n
+            if np.dot(n, E - fc) <= 0: continue
+            Pc = self.cam.to_cam(pts)
+            if (Pc[:, 2] < 0.15).all(): continue
+            key = float(Pc[:, 2].mean())
+            fcol = colors[fi] if colors and colors.get(fi) else color
+            c = self._shade(fcol, n, key, emissive); c = (*c[:3], c[3]*alpha)
+            self.objs.append((key, Pc, c, stroke))
+            if decals and fi == decal_face:
+                for k, d in enumerate(decals, 1):
+                    opts = d[3] if len(d) > 3 else {}
+                    loc = np.array([[*FACE_UV["+z"](u, v), 1.0] for u, v in d[1]]).T
+                    wp = (M @ loc)[:3].T
+                    dc = self._shade(d[2], n, key, opts.get("emissive", emissive))
+                    dc = (*dc[:3], rgba(d[2])[3]*opts.get("alpha", 1.0)*alpha)
+                    self.objs.append((key - 1e-3*k, self.cam.to_cam(wp), dc, False))
+
     def add_ground_poly(self, pts, color, alpha=1.0, emissive=False):
         self.add_poly(pts, color, layer="ground", n=np.array([0, 1, 0.0]), alpha=alpha, emissive=emissive, stroke=False)
+
+    def add_custom(self, p, fn):
+        """Draw a 2D callback in depth order at world point p (e.g. a sign's text), so nearer things cover it."""
+        pc = self.cam.to_cam(np.array([p], float))[0]
+        if pc[2] > 0.15: self.objs.append((float(pc[2]), fn, None, None))
 
     def after(self, fn):
         """Run a 2D drawing callback after the 3D pass (glows, tags, bubbles)."""
@@ -163,50 +195,76 @@ class World:
 
     def render(self, ctx):
         for z, Pc, c, s in sorted(self.ground, key=lambda p: -p[0]): self._draw(ctx, Pc, c, s)
-        for z, Pc, c, s in sorted(self.objs, key=lambda p: -p[0]): self._draw(ctx, Pc, c, s)
+        for z, Pc, c, s in sorted(self.objs, key=lambda p: -p[0]):
+            if callable(Pc): Pc(ctx)
+            else: self._draw(ctx, Pc, c, s)
         for fn in self.post: fn(ctx)
 
 # ---------------------------------------------------------------- sets
-def baseplate(world, c1="#7cbf5a", c2="#72b352", x0=-40, x1=40, z0=-70, z1=24, tile=4.0):
-    """A tiled ground plane (checker of two close colours), like a game baseplate."""
+# ---- shared meshes
+_C = 0.17
+_OCT = [(-0.5 + _C, 0.5), (0.5 - _C, 0.5), (0.5, 0.5 - _C), (0.5, -0.5 + _C), (0.5 - _C, -0.5), (-0.5 + _C, -0.5), (-0.5, -0.5 + _C), (-0.5, 0.5 - _C)]
+HEAD_V = [(x, -0.5, z) for x, z in _OCT] + [(x, 0.34, z) for x, z in _OCT] + [(x*0.82, 0.5, z*0.82) for x, z in _OCT]
+HEAD_F = ([[i, (i + 1) % 8, 8 + (i + 1) % 8, 8 + i] for i in range(8)] +
+          [[8 + i, 8 + (i + 1) % 8, 16 + (i + 1) % 8, 16 + i] for i in range(8)] +
+          [list(range(16, 24)), list(range(0, 8))])
+ROOF_V = [(-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (0.5, -0.5, 0.5), (-0.5, -0.5, 0.5), (-0.5, 0.5, 0), (0.5, 0.5, 0)]
+ROOF_F = [[0, 1, 2, 3], [0, 1, 5, 4], [3, 2, 5, 4], [0, 3, 4], [1, 2, 5]]
+
+def roof_prism(world, M, color):
+    world.add_mesh(M, ROOF_V, ROOF_F, color, colors={3: mix(color, "#000000", 0.15), 4: mix(color, "#000000", 0.15)})
+
+# ---- ground, streets, nature
+def baseplate(world, c1="#7cbf5a", c2="#72b352", x0=-40, x1=40, z0=-70, z1=24, tile=4.0, seed=1):
+    """Tiled grass/ground with gentle per-tile colour variation."""
+    rnd = random.Random(seed)
     zs = np.arange(z0, z1, tile); xs = np.arange(x0, x1, tile)
     for i, z in enumerate(zs):
         for j, x in enumerate(xs):
-            world.add_ground_poly([(x, 0, z), (x + tile, 0, z), (x + tile, 0, z + tile), (x, 0, z + tile)], c1 if (i + j) % 2 == 0 else c2)
+            base = c1 if (i + j) % 2 == 0 else c2
+            c = mix(base, "#ffffff" if rnd.random() < 0.5 else "#000000", rnd.random()*0.05)
+            world.add_ground_poly([(x, 0, z), (x + tile, 0, z), (x + tile, 0, z + tile), (x, 0, z + tile)], c)
 
-def road(world, z, width=6, color="#5b5f6b", line="#e8e0c0", x0=-40, x1=40):
+def road(world, z, width=6, color="#5b5f6b", line="#e8e0c0", x0=-40, x1=40, sidewalks=True, walk_col="#c9c4ba"):
     world.add_ground_poly([(x0, 0.01, z - width/2), (x1, 0.01, z - width/2), (x1, 0.01, z + width/2), (x0, 0.01, z + width/2)], color)
     for x in np.arange(x0, x1, 4):
         world.add_ground_poly([(x, 0.02, z - 0.12), (x + 2, 0.02, z - 0.12), (x + 2, 0.02, z + 0.12), (x, 0.02, z + 0.12)], line)
+    if sidewalks:
+        for s in (-1, 1):
+            zc = z + s*(width/2 + 1.1)
+            for x in np.arange(x0, x1, 4):   # slabs, so the camera sees joints
+                world.add_box(T(x + 2, 0.12, zc) @ S(3.92, 0.24, 2.2), walk_col, stroke=True)
 
 def blob_shadow(world, x, z, r=1.4, alpha=0.28):
     world.add_ground_poly([(x + math.cos(a)*r, 0.03, z + math.sin(a)*r*0.75) for a in np.linspace(0, 2*math.pi, 16, endpoint=False)], "#000000", alpha=alpha)
 
-def house(world, x, z, w=8, h=7, d=6, wall="#e0a27a", roof="#a8574a", window="#fff1c4", lit=0.5, seed=0, door="#7a4f33", yaw=0.0):
-    rnd = random.Random(seed)
-    M0 = T(x, 0, z) @ Ry(yaw)
-    wins = []
-    cols = max(1, int((w - 1.5)/2.2)); rows = max(1, int((h - 2.5)/2.4))
-    for r in range(rows):
-        for c in range(cols):
-            u = (c + 0.5)/cols - 0.5; v = 0.5 - (r + 0.6)/(rows + 0.6)
-            on = rnd.random() < lit
-            wins.append(("+z", rect(u, v, 0.9/w*1.4, 0.9/h*1.6), window if on else mix(wall, "#000000", 0.35), {"emissive": on}))
-    if door: wins.append(("+z", rect(0.0, -0.5 + 1.4/h, 1.3/w, 2.8/h), door))
-    world.add_box(M0 @ T(0, h/2, 0) @ S(w, h, d), wall, decals=wins)
-    world.add_box(M0 @ T(0, h + 0.35, 0) @ S(w + 0.8, 0.7, d + 0.8), roof)
-    world.add_box(M0 @ T(0, h + 1.1, 0) @ S(w*0.7, 0.8, d*0.7), roof)
-
 def tree(world, x, z, s=1.0, leaf="#3f8f4a", trunk="#7a5236"):
     world.add_box(T(x, 1.5*s, z) @ S(0.8*s, 3*s, 0.8*s), trunk)
-    world.add_box(T(x, 3.8*s, z) @ S(3.2*s, 2.4*s, 3.2*s), leaf)
-    world.add_box(T(x, 5.4*s, z) @ S(2.0*s, 1.4*s, 2.0*s), mix(leaf, "#ffffff", 0.08))
+    world.add_box(T(x, 3.8*s, z) @ S(3.4*s, 2.4*s, 3.4*s), leaf)
+    world.add_box(T(x + 0.3*s, 5.3*s, z - 0.2*s) @ S(2.2*s, 1.5*s, 2.2*s), mix(leaf, "#ffffff", 0.08))
+    world.add_box(T(x - 1.2*s, 3.4*s, z + 0.8*s) @ S(1.4*s, 1.2*s, 1.4*s), mix(leaf, "#000000", 0.08))
+
+def bush(world, x, z, s=1.0, leaf="#4c9a4f"):
+    world.add_box(T(x, 0.6*s, z) @ S(2.2*s, 1.2*s, 1.6*s), leaf)
+    world.add_box(T(x + 0.6*s, 1.2*s, z) @ S(1.2*s, 0.9*s, 1.2*s), mix(leaf, "#ffffff", 0.07))
+
+def fence(world, x0, x1, z, color="#f4efe4", h=1.4):
+    for x in np.arange(x0, x1 + 0.01, 1.2):
+        world.add_box(T(x, h/2, z) @ S(0.25, h, 0.25), color)
+    world.add_box(T((x0 + x1)/2, h*0.75, z) @ S(x1 - x0, 0.22, 0.12), color)
+    world.add_box(T((x0 + x1)/2, h*0.35, z) @ S(x1 - x0, 0.22, 0.12), color)
+
+def mailbox(world, x, z, color="#c94a4a"):
+    world.add_box(T(x, 0.6, z) @ S(0.25, 1.2, 0.25), "#5a4636")
+    world.add_box(T(x, 1.45, z) @ S(0.7, 0.55, 1.0), color)
 
 def lamp_post(world, x, z, on=True, h=7.0):
-    world.add_box(T(x, h/2, z) @ S(0.35, h, 0.35), "#2a2d3a")
+    world.add_box(T(x, 0.25, z) @ S(0.7, 0.5, 0.7), "#2a2d3a")
+    world.add_box(T(x, h/2, z) @ S(0.32, h, 0.32), "#2a2d3a")
     world.add_box(T(x, h + 0.4, z) @ S(1.0, 0.8, 1.0), "#ffe9a8" if on else "#8a8a8a", emissive=on)
+    world.add_box(T(x, h + 0.95, z) @ S(1.3, 0.3, 1.3), "#2a2d3a")
     if on:
-        def glow(ctx, p=(x, h + 0.4, z), q=(x, 0.0, z)):
+        def glow(ctx, p=(x, h + 0.4, z)):
             sx, sy, d = world.cam.project(p)
             if d <= 0: return
             r = world.cam.scale_at(p, 3.2)
@@ -219,78 +277,175 @@ def block(world, x, y, z, sx, sy, sz, color, yaw=0.0, **kw):
     """Any plain box: a table, a podium, a wall, a sign."""
     world.add_box(T(x, y + sy/2, z) @ Ry(yaw) @ S(sx, sy, sz), color, **kw)
 
+# ---- buildings
+def house(world, x, z, w=8, h=6, d=6, wall="#e0a27a", roof="#a8574a", window="#fff1c4", lit=0.5, seed=0,
+          door="#7a4f33", yaw=0.0, frame="#ffffff", chimney=True, storeys=None):
+    """A house with a pitched roof, framed windows, a door with a step, and a chimney."""
+    rnd = random.Random(seed)
+    M0 = T(x, 0, z) @ Ry(yaw)
+    dec = []
+    cols = max(1, int((w - 1.5)/2.6)); rows = storeys or max(1, int((h - 1.5)/2.8))
+    for r in range(rows):
+        for c in range(cols):
+            u = (c + 0.5)/cols - 0.5; v = 0.5 - (r + 0.55)/(rows + 0.35)
+            if r == rows - 1 and abs(u) < 0.6/cols and door: continue     # door goes here
+            on = rnd.random() < lit
+            dec.append(("+z", rect(u, v, 1.55/w, 1.75/h), frame))
+            dec.append(("+z", rect(u, v, 1.25/w, 1.45/h), window if on else mix(wall, "#000000", 0.45), {"emissive": on}))
+            dec.append(("+z", rect(u, v, 1.25/w, 0.1/h), frame)); dec.append(("+z", rect(u, v, 0.1/w, 1.45/h), frame))
+    if door:
+        dec.append(("+z", rect(0.0, -0.5 + 1.5/h, 1.75/w, 3.1/h), frame))
+        dec.append(("+z", rect(0.0, -0.5 + 1.45/h, 1.45/w, 2.9/h), door))
+        dec.append(("+z", ell(0.45/w, -0.5 + 1.35/h, 0.1/w, 0.1/h, 8), "#e8c25a"))
+    world.add_box(M0 @ T(0, h/2, 0) @ S(w, h, d), wall, decals=dec)
+    roof_prism(world, M0 @ T(0, h + 1.3, 0) @ S(w + 1.0, 2.6, d + 1.2), roof)
+    if door: world.add_box(M0 @ T(0, 0.15, d/2 + 0.6) @ S(2.4, 0.3, 1.2), "#b9b2a6")
+    if chimney: world.add_box(M0 @ T(w*0.28, h + 2.2, -d*0.15) @ S(0.9, 2.0, 0.9), mix(wall, "#5a3a30", 0.5))
+
+def shop(world, x, z, w=10, h=7, d=6, wall="#9fc0dd", awning="#e05a5a", sign="SHOP", lit=0.6, seed=0):
+    """A flat-roofed shop with a big window, an awning and a sign."""
+    dec = [("+z", rect(-0.18, -0.12, 0.5, 0.42), "#ffffff"), ("+z", rect(-0.18, -0.12, 0.46, 0.38), "#cfe8ff" if lit < 0.5 else "#fff1c4", {"emissive": lit >= 0.5}),
+           ("+z", rect(0.3, -0.25, 0.2, 0.5), "#ffffff"), ("+z", rect(0.3, -0.25, 0.16, 0.46), "#6b4a35")]
+    world.add_box(T(x, h/2, z) @ S(w, h, d), wall, decals=dec)
+    world.add_box(T(x, h + 0.2, z) @ S(w + 0.4, 0.4, d + 0.4), mix(wall, "#000000", 0.2))
+    world.add_mesh(T(x, h*0.62, z + d/2 + 0.8) @ Rx(0.35) @ S(w*0.9, 0.2, 1.8), [(a, b, c) for a in (-0.5, 0.5) for b in (-0.5, 0.5) for c in (-0.5, 0.5)],
+                   [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]], awning)
+    def label(ctx):
+        sx, sy, dd = world.cam.project((x, h*0.86, z + d/2 + 0.05))
+        if dd > 0:
+            size = world.cam.scale_at((x, h, z), 0.9)
+            if size > 10: text(ctx, sign, sx, sy + size*0.35, size, "#ffffff", stroke="#2a2a2a", stroke_w=max(2, size*0.12))
+    world.add_custom((x, h*0.86, z + d/2 - 0.2), label)
+
+# ---- interiors
+def room(world, w=18, d=14, h=16, wall="#f1ddbf", floor="#b9835a", window=True, night=False, wall_side=None):
+    """A room open toward the camera (+z): floor planks, back wall with a window, two side walls."""
+    for i, x in enumerate(np.arange(-w/2, w/2, 1.5)):
+        c = mix(floor, "#000000" if i % 2 else "#ffffff", 0.05)
+        world.add_ground_poly([(x, 0, -d/2), (x + 1.5, 0, -d/2), (x + 1.5, 0, d/2 + 8), (x, 0, d/2 + 8)], c)
+    dec = []
+    if window:
+        dec += [("+z", rect(0.18, 0.12, 0.3, 0.42), "#ffffff"), ("+z", rect(0.18, 0.12, 0.26, 0.38), "#1b2448" if night else "#9fd4f5", {"emissive": True}),
+                ("+z", rect(0.18, 0.12, 0.26, 0.02), "#ffffff"), ("+z", rect(0.18, 0.12, 0.015, 0.38), "#ffffff")]
+    world.add_box(T(0, h/2, -d/2 - 0.25) @ S(w, h, 0.5), wall, decals=dec)
+    ws = wall_side or mix(wall, "#000000", 0.06)
+    for s in (-1, 1): world.add_box(T(s*(w/2 + 0.25), h/2, 0) @ S(0.5, h, d), ws)
+    world.add_box(T(0, 0.3, -d/2 + 0.1) @ S(w, 0.6, 0.2), mix(wall, "#000000", 0.25))      # skirting
+
+def bed(world, x, z, color="#6b8fd4", yaw=0.0, w=4.2, l=7.0):
+    M = T(x, 0, z) @ Ry(yaw)
+    world.add_box(M @ T(0, 0.6, 0) @ S(w, 1.2, l), "#8a5a3a")
+    world.add_box(M @ T(0, 1.45, 0.6) @ S(w - 0.2, 0.5, l - 1.4), color)
+    world.add_box(M @ T(0, 1.5, -l/2 + 0.9) @ S(w - 0.6, 0.6, 1.3), "#ffffff")
+    world.add_box(M @ T(0, 1.9, -l/2 + 0.2) @ S(w, 2.6, 0.4), "#7a4a2e")
+
+def table(world, x, z, w=4, d=2.6, h=2.6, color="#8a5a3a"):
+    world.add_box(T(x, h - 0.15, z) @ S(w, 0.3, d), color)
+    for sx in (-1, 1):
+        for sz in (-1, 1): world.add_box(T(x + sx*(w/2 - 0.3), (h - 0.3)/2, z + sz*(d/2 - 0.3)) @ S(0.3, h - 0.3, 0.3), mix(color, "#000000", 0.15))
+
+def sofa(world, x, z, color="#c45b5b", w=6, yaw=0.0):
+    M = T(x, 0, z) @ Ry(yaw)
+    world.add_box(M @ T(0, 0.8, 0) @ S(w, 1.6, 2.4), color)
+    world.add_box(M @ T(0, 2.0, -0.9) @ S(w, 1.6, 0.6), mix(color, "#000000", 0.1))
+    for s in (-1, 1): world.add_box(M @ T(s*(w/2 - 0.35), 1.7, 0) @ S(0.7, 1.0, 2.4), mix(color, "#000000", 0.15))
+
 # ---------------------------------------------------------------- characters
-def face_decals(expr, t, seed=0, talking=False, skin="#f2c9a0"):
+def face_decals(expr, t, seed=0, talking=False, skin="#f2c9a0", look=0.0, glasses=False):
+    """Big expressive cartoon eyes (white, pupil, shine), brows and mouth on the head's front."""
     ink = (0.12, 0.11, 0.15, 1.0); D = []
     blink = ((t + seed*1.37) % 3.4) < 0.12
+    px = look*0.03
     for s in (-1, 1):
-        ex, ey = s*0.21, 0.06
-        if expr in ("closed",) or (blink and expr not in ("laugh",)):
-            D.append(("+z", rect(ex, ey, 0.15, 0.03), ink))
+        ex, ey = s*0.19, 0.05
+        if expr == "closed" or (blink and expr != "laugh"):
+            D.append(("+z", rect(ex, ey - 0.01, 0.17, 0.035), ink))
         elif expr == "laugh":
-            D.append(("+z", arc_strip(ex, ey - 0.03, 0.07, 0.15*math.pi, 0.85*math.pi, 0.035), ink))
+            D.append(("+z", arc_strip(ex, ey - 0.04, 0.075, 0.15*math.pi, 0.85*math.pi, 0.04), ink))
         else:
-            ry = 0.13 if expr == "surprised" else 0.105
-            D.append(("+z", ell(ex, ey, 0.07, ry), ink))
-            D.append(("+z", ell(ex + 0.025, ey + 0.04, 0.022, 0.03, 8), (1, 1, 1, 1)))
-        if expr in ("sad", "cry", "worried"):
-            D.append(("+z", rect(ex, ey + 0.19, 0.16, 0.035, -s*0.35), ink))
-        elif expr == "angry":
-            D.append(("+z", rect(ex, ey + 0.17, 0.16, 0.035, s*0.4), ink))
-    mx, my = 0.0, -0.24
-    if talking and int(t*9) % 2 == 0 and expr != "laugh":
-        D.append(("+z", ell(mx, my, 0.09, 0.06), ink))
+            big = 1.18 if expr == "surprised" else 1.0
+            D.append(("+z", ell(ex, ey, 0.085*big, 0.115*big), (1, 1, 1, 1)))
+            D.append(("+z", ell(ex + px, ey - 0.01, 0.055*big, 0.08*big), ink))
+            D.append(("+z", ell(ex + px + 0.022, ey + 0.03, 0.02, 0.026, 8), (1, 1, 1, 1)))
+        bw = 0.17; by = ey + 0.17
+        if expr in ("sad", "cry", "worried"): D.append(("+z", rect(ex, by, bw, 0.04, -s*0.35), ink))
+        elif expr == "angry": D.append(("+z", rect(ex, by - 0.02, bw, 0.045, s*0.45), ink))
+        elif expr == "surprised": D.append(("+z", rect(ex, by + 0.04, bw, 0.035, s*0.1), ink))
+        else: D.append(("+z", rect(ex, by, bw, 0.035, s*0.06), ink))
+    if glasses:
+        for s in (-1, 1):
+            D.append(("+z", arc_strip(s*0.19, 0.05, 0.12, 0, 2*math.pi, 0.025, 16), (0.1, 0.1, 0.12, 1)))
+        D.append(("+z", rect(0, 0.07, 0.1, 0.025), (0.1, 0.1, 0.12, 1)))
+    mx, my = 0.0, -0.25
+    mouth_open = talking and int(t*9) % 2 == 0 and expr != "laugh"
+    if mouth_open:
+        D.append(("+z", ell(mx, my, 0.1, 0.07), ink)); D.append(("+z", ell(mx, my - 0.03, 0.06, 0.025), (0.85, 0.4, 0.45, 1)))
     elif expr in ("happy", "smile"):
-        D.append(("+z", arc_strip(mx, my + 0.1, 0.13, 1.15*math.pi, 1.85*math.pi, 0.04), ink))
+        D.append(("+z", arc_strip(mx, my + 0.11, 0.14, 1.15*math.pi, 1.85*math.pi, 0.045), ink))
     elif expr == "laugh":
-        D.append(("+z", [(mx - 0.15, my + 0.04)] + [(mx + math.cos(a)*0.15, my + 0.04 + math.sin(a)*0.15) for a in np.linspace(math.pi, 2*math.pi, 12)], ink))
-        D.append(("+z", ell(mx, my - 0.06, 0.07, 0.03), (0.9, 0.4, 0.45, 1)))
+        D.append(("+z", [(mx - 0.16, my + 0.05)] + [(mx + math.cos(a)*0.16, my + 0.05 + math.sin(a)*0.16) for a in np.linspace(math.pi, 2*math.pi, 12)], ink))
+        D.append(("+z", ell(mx, my - 0.06, 0.08, 0.035), (0.9, 0.4, 0.45, 1)))
     elif expr in ("sad", "cry"):
-        D.append(("+z", arc_strip(mx, my - 0.1, 0.12, 0.2*math.pi, 0.8*math.pi, 0.04), ink))
+        D.append(("+z", arc_strip(mx, my - 0.11, 0.13, 0.2*math.pi, 0.8*math.pi, 0.045), ink))
     elif expr == "surprised":
-        D.append(("+z", ell(mx, my - 0.02, 0.06, 0.08), ink))
+        D.append(("+z", ell(mx, my - 0.02, 0.065, 0.09), ink))
     elif expr == "worried":
-        D.append(("+z", [(mx - 0.13, my), (mx - 0.04, my + 0.03), (mx + 0.04, my - 0.02), (mx + 0.13, my + 0.01), (mx + 0.13, my - 0.03), (mx + 0.04, my - 0.06), (mx - 0.04, my - 0.01), (mx - 0.13, my - 0.04)], ink))
+        D.append(("+z", [(mx - 0.14, my), (mx - 0.05, my + 0.035), (mx + 0.04, my - 0.02), (mx + 0.14, my + 0.01), (mx + 0.14, my - 0.035), (mx + 0.04, my - 0.065), (mx - 0.05, my - 0.01), (mx - 0.14, my - 0.045)], ink))
+    elif expr == "angry":
+        D.append(("+z", arc_strip(mx, my - 0.12, 0.13, 0.25*math.pi, 0.75*math.pi, 0.045), ink))
     else:
-        D.append(("+z", rect(mx, my, 0.18, 0.035), ink))
+        D.append(("+z", rect(mx, my, 0.2, 0.04), ink))
     if expr in ("happy", "laugh", "smile"):
-        for s in (-1, 1): D.append(("+z", ell(s*0.33, -0.1, 0.08, 0.045), (1, 0.45, 0.45, 0.45)))
+        for s in (-1, 1): D.append(("+z", ell(s*0.31, -0.12, 0.075, 0.042), (1, 0.45, 0.45, 0.45)))
     if expr == "cry":
         for s in (-1, 1):
             k = (t*1.3 + (0.5 if s > 0 else 0)) % 1
-            D.append(("+z", ell(s*0.21, -0.08 - k*0.32, 0.03, 0.045, 8), (0.45, 0.75, 1, 0.95)))
+            D.append(("+z", ell(s*0.19, -0.1 - k*0.3, 0.032, 0.05, 8), (0.45, 0.75, 1, 0.95)))
     return D
 
 def hair_boxes(world, Hm, style, hair):
+    """Hair pieces sized for the rounded head (head is 1.45 wide x 1.35 tall x 1.3 deep)."""
     if style == "bald": return
-    world.add_box(Hm @ T(0, 0.73, -0.02) @ S(1.42, 0.32, 1.3), hair)                  # top
-    world.add_box(Hm @ T(0, 0.15, -0.63) @ S(1.42, 1.15, 0.2), hair)                  # back
-    world.add_box(Hm @ T(0, 0.52, 0.6) @ S(1.42, 0.26, 0.14), hair)                    # fringe
+    world.add_box(Hm @ T(0, 0.76, -0.03) @ S(1.5, 0.3, 1.36), hair)                  # top
+    world.add_box(Hm @ T(0, 0.18, -0.68) @ S(1.5, 1.2, 0.2), hair)                   # back
+    world.add_box(Hm @ T(-0.18, 0.55, 0.64) @ S(1.15, 0.28, 0.14), hair)             # fringe, swept
+    world.add_box(Hm @ T(0.5, 0.5, 0.64) @ Rz(-0.5) @ S(0.5, 0.22, 0.14), hair)
+    for s in (-1, 1): world.add_box(Hm @ T(s*0.74, 0.32, -0.15) @ S(0.12, 0.55, 0.9), hair)   # sideburns
     if style == "long":
-        world.add_box(Hm @ T(0, -0.55, -0.63) @ S(1.45, 1.6, 0.22), hair)
-        for s in (-1, 1): world.add_box(Hm @ T(s*0.72, -0.05, -0.12) @ S(0.16, 1.5, 1.0), hair)
+        world.add_box(Hm @ T(0, -0.6, -0.7) @ S(1.55, 1.7, 0.24), hair)
+        for s in (-1, 1): world.add_box(Hm @ T(s*0.77, -0.15, -0.1) @ S(0.16, 1.55, 1.05), hair)
     elif style == "bun":
-        world.add_box(Hm @ T(0, 1.08, -0.15) @ S(0.62, 0.5, 0.62), hair)
+        world.add_box(Hm @ T(0, 1.12, -0.2) @ S(0.66, 0.52, 0.66), hair)
     elif style == "spiky":
-        for i, (x, z) in enumerate(((-0.45, 0.2), (0, 0.25), (0.45, 0.2), (-0.25, -0.3), (0.25, -0.3))):
-            world.add_box(Hm @ T(x, 0.98, z) @ Rz((i - 2)*0.25) @ Rx(0.3) @ S(0.36, 0.55, 0.36), hair)
+        for i, (x, z) in enumerate(((-0.5, 0.25), (0, 0.32), (0.5, 0.25), (-0.3, -0.3), (0.3, -0.3))):
+            world.add_box(Hm @ T(x, 1.0, z) @ Rz((i - 2)*0.25) @ Rx(0.3) @ S(0.38, 0.55, 0.38), hair)
+    elif style == "ponytail":
+        world.add_box(Hm @ T(0, 0.35, -0.95) @ Rx(0.4) @ S(0.45, 1.3, 0.45), hair)
 
 def blocky(world, x, z, t=0.0, yaw=0.0, scale=1.0, y=0.0, body="#e0614f", skin="#f2c9a0", hair="#3a2a22",
-           hair_style="short", legs="#2e3550", expr="neutral", walk=0.0, arms="down", look=0.0, talking=False,
-           seed=0, bob=True, extra=None, shadow=True, alpha=1.0, lie=0.0):
+           hair_style="short", legs="#2e3550", shoes="#2b2b33", expr="neutral", walk=0.0, arms="down", look=0.0,
+           talking=False, seed=0, bob=True, extra=None, shadow=True, alpha=1.0, lie=0.0,
+           sleeves="short", hat=None, hat_col="#c94a4a", glasses=False, backpack=None, collar=True):
     """A blocky character standing at (x, z). Returns the world point just above its head.
 
     arms: "down", "up", "wave", "out" (pointing forward), "spread", "face" (hands to face), "hold",
           or a (left, right) pair.  walk: pass t (or t*speed) while walking to swing legs and arms.
     lie:  0..1 tips the character over backwards (fainting, lying in bed).
+    sleeves: "short" (t-shirt, skin forearms) or "long".  hat: None, "cap" or "beanie".
+    backpack: a colour, or None.  glasses: True/False.
     """
     if shadow: blob_shadow(world, x, z, 1.4*scale)
     R = T(x, y, z) @ Ry(yaw) @ S(scale) @ Rx(-lie*math.pi/2)
     b = abs(math.sin(walk*5))*0.12 if walk else (math.sin(t*2.5 + seed)*0.04 if bob else 0.0)
     sw = math.sin(walk*5)*0.6 if walk else 0.0
     for s in (-1, 1):
-        world.add_box(R @ T(s*0.5, 2.0, 0) @ Rx(s*sw) @ T(0, -1.0, 0) @ S(0.95, 2.0, 1.0), legs, alpha=alpha)
-    world.add_box(R @ T(0, 3.0 + b, 0) @ S(2.0, 2.0, 1.0), body, alpha=alpha)
+        Lg = R @ T(s*0.5, 2.0, 0) @ Rx(s*sw)
+        world.add_box(Lg @ T(0, -0.9, 0) @ S(0.95, 1.8, 1.0), legs, alpha=alpha)
+        world.add_box(Lg @ T(0, -1.85, 0.08) @ S(1.0, 0.32, 1.2), shoes, alpha=alpha)
+    dec = []
+    if collar: dec.append(("+z", [(-0.16, 0.5), (0.16, 0.5), (0.0, 0.3)], skin))
+    world.add_box(R @ T(0, 3.0 + b, 0) @ S(2.0, 2.0, 1.0), body, decals=dec, alpha=alpha)
+    world.add_box(R @ T(0, 2.06 + b, 0) @ S(2.03, 0.18, 1.03), mix(legs, "#000000", 0.35), alpha=alpha)   # belt
     for s in (-1, 1):
         mode = arms if isinstance(arms, str) else arms[0 if s < 0 else 1]
         rx, rz = (-s*sw*0.8, 0.0)
@@ -302,13 +457,27 @@ def blocky(world, x, z, t=0.0, yaw=0.0, scale=1.0, y=0.0, body="#e0614f", skin="
         elif mode == "face": rx, rz = -2.45, -s*0.45
         elif mode == "hold": rx = -1.1
         A = R @ T(s*1.5, 3.85 + b, 0) @ Rz(rz) @ Rx(rx)
-        world.add_box(A @ T(0, -0.8, 0) @ S(0.9, 1.8, 0.95), body, alpha=alpha)
-        world.add_box(A @ T(0, -1.9, 0) @ S(0.86, 0.45, 0.9), skin, alpha=alpha)
-    Hm = R @ T(0, 4.68 + b, 0) @ Ry(look*0.6)
-    world.add_box(Hm @ S(1.3, 1.3, 1.2), skin, decals=face_decals(expr, t, seed, talking, skin), alpha=alpha)
-    hair_boxes(world, Hm, hair_style, hair)
+        if sleeves == "short":
+            world.add_box(A @ T(0, -0.42, 0) @ S(0.92, 0.95, 0.97), body, alpha=alpha)
+            world.add_box(A @ T(0, -1.3, 0) @ S(0.84, 0.85, 0.88), skin, alpha=alpha)
+        else:
+            world.add_box(A @ T(0, -0.85, 0) @ S(0.9, 1.8, 0.95), body, alpha=alpha)
+        world.add_box(A @ T(0, -1.92, 0) @ S(0.86, 0.42, 0.9), skin, alpha=alpha)
+    world.add_box(R @ T(0, 4.1 + b, 0) @ S(0.7, 0.3, 0.6), skin, alpha=alpha)      # neck
+    Hm = R @ T(0, 4.85 + b, 0) @ Ry(look*0.6)
+    world.add_mesh(Hm @ S(1.45, 1.35, 1.3), HEAD_V, HEAD_F, skin, decal_face=0,
+                   decals=face_decals(expr, t, seed, talking, skin, look, glasses), alpha=alpha)
+    if hat == "cap":
+        world.add_box(Hm @ T(0, 0.78, -0.02) @ S(1.55, 0.42, 1.4), hat_col); world.add_box(Hm @ T(0, 0.62, 0.95) @ S(1.4, 0.12, 0.7), hat_col)
+        if hair_style == "long": hair_boxes(world, Hm, "long", hair)
+    elif hat == "beanie":
+        world.add_box(Hm @ T(0, 0.8, -0.02) @ S(1.55, 0.55, 1.4), hat_col); world.add_box(Hm @ T(0, 1.15, 0) @ S(0.35, 0.3, 0.35), mix(hat_col, "#ffffff", 0.3))
+    else:
+        hair_boxes(world, Hm, hair_style, hair)
+    if backpack:
+        world.add_box(R @ T(0, 3.1 + b, -0.75) @ S(1.6, 1.7, 0.55), backpack, alpha=alpha)
     if extra: extra(world, R, Hm, b)
-    top = R @ np.array([0, 5.7 + b, 0, 1.0])
+    top = R @ np.array([0, 6.0 + b, 0, 1.0])
     return tuple(top[:3])
 
 # ---------------------------------------------------------------- 2D overlays anchored to 3D points
@@ -326,15 +495,30 @@ def speech3d(world, p, s, size=50, pop=1.0):
 
 def scene_bg(ctx, mood="day", t=0.0):
     """Sky for a 3D scene. mood: day, sunset, night."""
+    if mood == "indoor":
+        sky(ctx, "#e9d3b4", "#d9bf9c"); return
+    if mood == "indoor_night":
+        sky(ctx, "#3a3550", "#2c2840"); return
     if mood == "night":
         sky(ctx, "#141c48", "#3c4380"); stars(ctx, t, n=60, seed=5); moon(ctx, 860, 240, 55, "#1a2254")
     elif mood == "sunset":
         sky(ctx, "#ff9a6a", "#ffe0a0"); sun(ctx, 760, 560, 90, "#ffcf6a")
     else:
-        sky(ctx, "#7ec8f2", "#d9effa"); sun(ctx, 880, 260, 70)
+        sky(ctx, "#6fc0f0", "#d9effa"); sun(ctx, 880, 260, 70)
+    if mood != "night":
+        rnd = random.Random(3)
+        for i in range(5):
+            cx = (rnd.uniform(-200, W + 200) + t*rnd.uniform(8, 20)) % (W + 400) - 200; cy = rnd.uniform(120, 620); s_ = rnd.uniform(0.7, 1.3)
+            ctx.set_source_rgba(1, 1, 1, 0.85)
+            for dx, dy, r in ((0, 0, 60), (55, -20, 70), (115, 0, 55), (55, 15, 60)):
+                ctx.arc(cx + dx*s_, cy + dy*s_, r*s_, 0, 2*math.pi); ctx.fill()
 
 def world_for(mood, cam):
-    """A World with lighting and fog that match the mood."""
+    """A World with lighting and fog that match the mood (day, sunset, night, indoor, indoor_night)."""
+    if mood == "indoor":
+        return World(cam, ambient=0.62, diffuse=0.42, light_col="#fff3dd", fog="#e9d3b4", fog_range=(40, 120), fog_amt=0.3)
+    if mood == "indoor_night":
+        return World(cam, ambient=0.45, diffuse=0.35, light_col="#ffd9a0", fog="#2c2840", fog_range=(40, 120), fog_amt=0.3)
     if mood == "night":
         return World(cam, ambient=0.42, diffuse=0.35, light_col="#9fb0ff", fog="#3c4380", fog_range=(20, 80), fog_amt=0.8)
     if mood == "sunset":
