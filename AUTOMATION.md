@@ -162,9 +162,14 @@ Check films before using them: make contact sheets (one frame every 5–40 s) an
 ## 3. Write the script (`docs/NN_<slug>/script.py`)
 - **Length:** 2,100–2,700 narrated words, giving 15–19 minutes with the narrator at speed 0.92.
 - **Structure:** a cold open (about 1 minute) that drops the viewer into the most dramatic moment, then the title card, then 7–10 chapters (`chapter_card`), and an ending that answers the opening and ties back to it.
-- **Each `Beat`** is a paragraph of narration with 1–2 shots (`photo`, `clip`, `stat_card`, `quote_card`, `list_card`, `trajectory` or a custom `draw`). Change the picture every 4–10 seconds; use `lower=` for places and dates, `tag=` for clocks and timestamps, `mood=` (calm, tense, dread, hope) for the score, and a few silent beats (`hold=`) where the archival sound carries the moment (`clip(..., gain=0.3–0.6)`).
+- **Each `Beat`** is a paragraph of narration with 1–2 shots (`photo`, `clip`, `split`, `anim`, `stat_card`, `quote_card`, `list_card`, `trajectory` or a custom `draw`). Change the picture every 4–10 seconds; use `lower=` for places and dates, `tag=` for clocks and timestamps, `mood=` (calm, tense, dread, hope) for the score, and a few silent beats (`hold=`) where the archival sound carries the moment (`clip(..., gain=0.3–0.6)`).
 - **Voice:** the narrator is the deep voice in `docu.NARRATOR` (am_fenrir, speed 0.92, pitched down a little). Real people's recorded words may be re-created with `quote=` only if they're verbatim from a transcript, and the card must say "re-created reading".
-- Check stills with `--stills t1,t2,…` and fix framing or bad frames before the full render.
+- **Our own animations, side by side with the archive (the owner's request).** Every documentary mixes in 10–16 animated reconstructions made with `engine/docu_anim.py`:
+  - **Split screen:** `split(photo(...) or clip(...), anim(...))` puts the real archive on the left and our animation on the right. Each half is labelled "ARCHIVE" or "ANIMATED RECONSTRUCTION", and the credit line names both. Use this for the key moments: the event itself, how a machine worked, what went wrong.
+  - **Full screen:** `anim(...)` for explanations that need the whole frame.
+  - **Building blocks:** a tiny 3D renderer (`Part`, `frustum`, `box`, `disc`, `render`, `fit_view`) for vehicles, ships, buildings and capsules; 2D helpers (`space_bg`, `caption`, `puff`) for cutaways, meters and maps. `apollo_stack`, `tank_cutaway`, `co2_mailbox`, `reentry` and `ship_systems` are examples to copy. Write new scene functions for each topic (for example a ship in pack ice, a cutaway of a mine, a map of a route), drawing inside `docu.VW x docu.VH` so they work in both full and split layouts.
+  - Animations must show only what the sources say happened (no invented details). The description says they are illustrations, not footage.
+- Check stills with `--stills t1,t2,…` (include every split and animation) and fix framing or bad frames before the full render.
 
 ## 4. Render and check
 - `python3 docs/NN_<slug>/script.py` renders 1920x1080 at 24 fps in 4 parallel parts and encodes to **under 92 MB** (GitHub refuses files over 100 MB, and so does the upload action). It takes about 40–60 minutes.

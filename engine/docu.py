@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import tts, SR, clamp, ease, lerp, hexc, sfx_boom, sfx_whoosh, sfx_rumble, _smooth  # noqa: E402
 
 W, H, FPS = 1920, 1080, 24
+VW, VH = W, H                 # the current drawing viewport (half the frame inside a split shot)
 XF = 0.7                      # cross-dissolve between shots, seconds
 SERIF, SANS, MONO = "Playfair Display", "Inter", "JetBrains Mono"
 NARRATOR = ("am_fenrir", 0.92, 0.93)   # voice, Kokoro speed, pitch factor (<1 = deeper and a touch slower)
@@ -64,8 +65,22 @@ def clip(path, t0, w=1.0, speed=1.0, gain=0.0, z=(1.0, 1.06), credit="NASA archi
     return Shot("clip", w, path=path, t0=t0, speed=speed, gain=gain, z=z, credit=credit, crop=crop)
 
 def draw(fn, w=1.0, credit=None):
-    """Drawn shot: fn(ctx, t, dur) paints the full frame."""
+    """Drawn shot: fn(ctx, t, dur) paints the viewport (docu.VW x docu.VH; the full frame unless inside a split)."""
     return Shot("draw", w, fn=fn, credit=credit)
+
+def anim(fn, w=1.0):
+    """Our own animated reconstruction (see docu_anim.py), labelled as such on screen."""
+    return Shot("draw", w, fn=fn, credit="Animated reconstruction", label="ANIMATED RECONSTRUCTION")
+
+def split(left, right, w=1.0, credit=None):
+    """Two shots side by side, e.g. split(clip(...), anim(...)): archive on one side, our animation on the other."""
+    cr = credit or " · ".join(x for x in (_side_credit(left, "Left"), _side_credit(right, "Right")) if x)
+    return Shot("split", w, a=left, b=right, credit=cr)
+
+def _side_credit(sh, side):
+    if sh.kind == "photo": return f"{side}: photo, {sh.kw['credit']}"
+    if sh.kind == "clip": return f"{side}: {sh.kw['credit']}"
+    return f"{side}: {sh.kw.get('credit') or 'illustration'}"
 
 class Beat:
     def __init__(self, text="", shots=(), pause=0.55, lead=0.0, hold=None, lower=None, tag=None,
@@ -93,7 +108,7 @@ def load_image(path, fit_bg=False):
     _IMG[key] = (s, a); return _IMG[key]
 
 def paint_image(ctx, s, cx, cy, scale, alpha=1.0):
-    ctx.save(); ctx.translate(W/2, H/2); ctx.scale(scale, scale); ctx.translate(-cx, -cy)
+    ctx.save(); ctx.translate(VW/2, VH/2); ctx.scale(scale, scale); ctx.translate(-cx, -cy)
     ctx.set_source_surface(s, 0, 0); ctx.get_source().set_filter(cairo.FILTER_GOOD)
     ctx.paint_with_alpha(alpha) if alpha < 1 else ctx.paint(); ctx.restore()
 
@@ -105,21 +120,21 @@ def draw_photo(ctx, sh, u, assets):
     z = lerp(kw["z"][0], kw["z"][1], k)
     if fit:
         bg, _ = load_image(path, fit_bg=True)
-        sc = max(W/bg.get_width(), H/bg.get_height())*1.05
+        sc = max(VW/bg.get_width(), VH/bg.get_height())*1.05
         paint_image(ctx, bg, bg.get_width()/2, bg.get_height()/2, sc)
-        base = min(W/iw, H/ih)*0.94
+        base = min(VW/iw, VH/ih)*0.94
     else:
-        base = max(W/iw, H/ih)
+        base = max(VW/iw, VH/ih)
     sc = base*z
     fx = lerp(kw["p0"][0], kw["p1"][0], k); fy = lerp(kw["p0"][1], kw["p1"][1], k)
     cx, cy = fx*iw, fy*ih
     if not fit:   # keep the frame covered
-        hw, hh = W/2/sc, H/2/sc
+        hw, hh = VW/2/sc, VH/2/sc
         cx = clamp(cx, hw, iw - hw); cy = clamp(cy, hh, ih - hh)
     else:
         cx = lerp(iw/2, cx, 0.35); cy = lerp(ih/2, cy, 0.35)
         ctx.save(); ctx.set_source_rgba(0, 0, 0, 0.5)
-        ctx.rectangle(W/2 - (cx)*sc + 8, H/2 - cy*sc + 10, iw*sc, ih*sc); ctx.fill(); ctx.restore()
+        ctx.rectangle(VW/2 - cx*sc + 8, VH/2 - cy*sc + 10, iw*sc, ih*sc); ctx.fill(); ctx.restore()
     paint_image(ctx, s, cx, cy, sc)
 
 # ---------------------------------------------------------------- video clips (ffmpeg -> raw BGRA frames)
@@ -152,8 +167,8 @@ def draw_clip(ctx, sh, lt, u, decs, key):
     d = decs.get(key)
     if d is None: d = decs[key] = Decoder(sh, lt)
     surf = d.get(lt)
-    z = lerp(sh.kw["z"][0], sh.kw["z"][1], u)
-    ctx.save(); ctx.translate(W/2, H/2); ctx.scale(z, z); ctx.translate(-W/2, -H/2)
+    z = lerp(sh.kw["z"][0], sh.kw["z"][1], u)*(1.0 if VW == W else 1.12)
+    ctx.save(); ctx.translate(VW/2, VH/2); ctx.scale(z, z); ctx.translate(-W/2, -H/2)
     ctx.set_source_surface(surf, 0, 0); ctx.paint(); ctx.restore()
 
 # ---------------------------------------------------------------- text + overlays
@@ -208,6 +223,16 @@ def vignette(ctx):
         g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0, 0, 0, 0.62)
         c.set_source(g); c.paint()
     ctx.set_source_surface(_VIG, 0, 0); ctx.paint()
+
+_VIGH = None
+def vignette_half(ctx):
+    global _VIGH
+    if _VIGH is None:
+        _VIGH = cairo.ImageSurface(cairo.FORMAT_ARGB32, W//2, H); c = cairo.Context(_VIGH)
+        g = cairo.RadialGradient(W/4, H/2, H*0.3, W/4, H/2, H*0.75)
+        g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0, 0, 0, 0.6)
+        c.set_source(g); c.paint()
+    ctx.set_source_surface(_VIGH, 0, 0); ctx.paint()
 
 _GRAIN = []
 def grain(ctx, fi):
@@ -402,9 +427,31 @@ class Film:
     def draw_shot(self, ctx, i, T, decs):
         s0, s1, sh, _ = self.shots[i]
         lt = T - s0; u = lt/max(1e-3, s1 - s0)
+        if sh.kind == "split":
+            global VW, VH
+            for side, sub in enumerate((sh.kw["a"], sh.kw["b"])):
+                x0 = side*W/2
+                ctx.save(); ctx.rectangle(x0, 0, W/2, H); ctx.clip(); ctx.translate(x0, 0)
+                VW, VH = W/2, H
+                try: self._draw_one(ctx, sub, lt, u, s1 - s0, decs, (i, side))
+                finally: VW, VH = W, H
+                if sub.kind != "draw":
+                    vignette_half(ctx)
+                if sub.kw.get("label"):
+                    txt(ctx, sub.kw["label"], 40, 64, 18, "#e8d9b0", SANS, True, alpha=0.8*clamp(lt/0.8), spacing=4)
+                elif sub.kind in ("photo", "clip"):
+                    txt(ctx, "ARCHIVE", 40, 64, 18, "#ffffff", SANS, True, alpha=0.65*clamp(lt/0.8), spacing=4)
+                ctx.restore()
+            ctx.set_source_rgba(0, 0, 0, 1); ctx.rectangle(W/2 - 3, 0, 6, H); ctx.fill()
+        else:
+            self._draw_one(ctx, sh, lt, u, s1 - s0, decs, i)
+            if sh.kw.get("label"):
+                txt(ctx, sh.kw["label"], 80, 64 if not self.shots[i][3].tag else 140, 18, "#e8d9b0", SANS, True, alpha=0.8*clamp(lt/0.8), spacing=4)
+
+    def _draw_one(self, ctx, sh, lt, u, dur, decs, key):
         if sh.kind == "photo": draw_photo(ctx, sh, min(u, 1.15), self.assets)
-        elif sh.kind == "clip": draw_clip(ctx, sh, lt, min(u, 1.1), decs, i)
-        else: sh.kw["fn"](ctx, lt, s1 - s0)
+        elif sh.kind == "clip": draw_clip(ctx, sh, lt, min(u, 1.1), decs, key)
+        else: sh.kw["fn"](ctx, lt, dur)
 
     def frame(self, ctx, fi, decs):
         T = fi/FPS
@@ -418,11 +465,11 @@ class Film:
                 ctx.paint_with_alpha(ease((T - s0)/XF))
             else:
                 self.draw_shot(ctx, i, T, decs)
-            if sh.kind != "draw": vignette(ctx)
+            if sh.kind not in ("draw", "split"): vignette(ctx)
             cr = sh.kw.get("credit")
             if cr:
                 ca = clamp((T - s0)/0.8)*clamp((s1 - T)/0.5)
-                credit_tag(ctx, cr if sh.kind == "clip" else f"Photo: {cr}", ca)
+                credit_tag(ctx, f"Photo: {cr}" if sh.kind == "photo" else cr, ca)
             if b.lower: lower_third(ctx, T - b.start, *b.lower)
             if b.tag: corner_tag(ctx, T - b.start, b.tag, b.dur)
         grain(ctx, 0)
@@ -431,7 +478,8 @@ class Film:
             ctx.set_source_rgba(0, 0, 0, 1 - fade); ctx.paint()
         # close decoders that are no longer needed
         for j in list(decs):
-            if self.shots[j][1] + XF + 0.2 < T: decs.pop(j).close()
+            jj = j[0] if isinstance(j, tuple) else j
+            if self.shots[jj][1] + XF + 0.2 < T: decs.pop(j).close()
 
     # ------------------------------------------------------------ audio
     def audio(self):
@@ -442,8 +490,11 @@ class Film:
                 sig = {"boom": lambda: sfx_boom(3.0), "whoosh": lambda: sfx_whoosh(1.6, True),
                        "rumble": lambda: sfx_rumble(4.0)}[kind]()
                 i = int((b.start + at)*SR); e = min(n, i + len(sig)); fx[i:e] += sig[:e - i]*g
-        for s0, s1, sh, b in self.shots:                     # archival soundtracks
-            if sh.kind != "clip" or not sh.kw["gain"]: continue
+        clips = []
+        for s0, s1, sh, b in self.shots:
+            for x in ((sh.kw["a"], sh.kw["b"]) if sh.kind == "split" else (sh,)):
+                if x.kind == "clip" and x.kw["gain"]: clips.append((s0, s1, x))
+        for s0, s1, sh in clips:                              # archival soundtracks
             d = s1 - s0 + XF
             raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{sh.kw['t0']:.3f}", "-t", f"{d*sh.kw['speed']:.3f}",
                                   "-i", sh.kw["path"], "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
