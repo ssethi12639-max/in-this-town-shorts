@@ -1,2 +1,5 @@
 *.wav
 __pycache__/
+docs/*/assets/
+docs/*/build/
+videos/doc*.mp4

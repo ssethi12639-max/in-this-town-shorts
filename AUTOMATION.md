@@ -1,6 +1,12 @@
-# How a new Short is made and posted
+# How a new video is made and posted
 
-A scheduled run follows these steps to post one new "In This Town" Short: the next part of the current 4-part series.
+The channel posts **one video a day**, alternating between two kinds (the owner's choice, from 2026-12-21):
+- **Documentary days:** a 15–20 minute long-form documentary (see "Long-form documentaries" at the end).
+- **Shorts days:** the next "In This Town" Short, i.e. the next part of the current 4-part series (steps 1–8 below).
+
+**Which day is which:** count the days from 2026-12-21 (in India time, the schedule's time zone). An even count (0, 2, 4…: 21, 23, 25 Dec…) is a documentary day; an odd count (22, 24, 26 Dec…) is a Shorts day. Every day before 2026-12-21 is a Shorts day. Comment replies (step 8) happen on every run either way.
+
+So Shorts series now come out one part every other day. The rule "never mention parts inside the video" still holds.
 
 ## 1. Set up
 ```bash
@@ -116,9 +122,75 @@ Right after a successful upload, including a queued video, add the new video to 
 
 ## Daily upload limit
 Windsor.ai's free plan allows **one YouTube upload per day**, resetting at midnight Pacific time. On each run:
-- **A video in `uploads.json` has `"video_id": null` and is not marked `"skipped": true`:** upload the oldest one, using its stored title, description and tags. Make no new video that run. Never upload an entry marked `"skipped": true`.
-- **Every video has been posted:** make and upload a new one, following steps 1–7.
+- **A video in `uploads.json` has `"video_id": null`, is not marked `"skipped": true`, and has no `"scheduled"` date later than today:** upload the oldest one, using its stored title, description and tags. Make no new video that run. Never upload an entry marked `"skipped": true`, and never upload an entry before its `"scheduled"` date.
+- **Every video due has been posted:** make and upload today's video (a Short or a documentary, by the day rule at the top).
 
 ## If something fails
 - **The upload fails** (connection, quota or authorization): still commit the video. Add it to `uploads.json` with `"video_id": null` and the error, and push. The next run retries videos that have a null `video_id` (and aren't skipped) before making a new one.
 - **Never upload the same video twice.** Check `uploads.json` first.
+
+---
+
+# Long-form documentaries (documentary days)
+
+Realistic, 15–20 minute documentaries in the style of the big "true story" channels: real archival photos and film, slow camera moves, chapter cards, maps and big-number cards, a deep narrator and a quiet cinematic score. The engine is `engine/docu.py`; `docs/01_apollo13/` is the model to copy.
+
+## Topics
+Rotate through the owner's three themes, one after another, never the same theme twice in a row:
+1. **History mysteries** (e.g. the Roanoke colony, the Dyatlov Pass incident, the Mary Celeste, Amelia Earhart's disappearance).
+2. **Space and science** (e.g. Apollo 13, Voyager's Golden Record, the Challenger investigation, Hubble's flawed mirror).
+3. **Survival stories** (e.g. Shackleton's Endurance, the Andes flight disaster told respectfully, the Chilean miners).
+
+Pick a topic that has **enough public-domain or freely licensed media** (check before writing). Never repeat a topic in `uploads.json`. Treat tragedies with respect: no gore, no graphic descriptions, no sensationalising deaths.
+
+## 1. Research and fact-check
+- Read the topic's Wikipedia article (`https://en.wikipedia.org/w/index.php?title=<Title>&action=raw`) and save it to the scratchpad. Use it plus the archive captions as the main sources.
+- **Every claim in the script must be in your sources.** Don't invent dialogue, numbers or feelings. Quotes must be verbatim and attributed. If two sources disagree, use the safer wording ("about", "an estimated").
+- Point out popular myths when the sources do (e.g. "Failure is not an option" was written for the 1995 film).
+
+## 2. Get the media (public domain or free licences only)
+Use `engine/archive.py` (it writes `docs/NN_<slug>/credits.json`):
+- `nasa_search` / `nasa_fetch` for NASA images and video (images-api.nasa.gov);
+- `commons_fetch` for Wikimedia Commons files, which it accepts only under Public domain, CC0, CC BY or CC BY-SA (it records the author and licence for the credits);
+- the US National Archives catalog (catalog.archives.gov) for government film and photos.
+Put files in `docs/NN_<slug>/assets/` (git-ignored, they're large). Aim for 40–60 photos and 2–4 films.
+
+**Never use** footage or stills from other YouTubers, TV news channels, films, TV shows or stock sites, and skip archive clips that show a TV network's logo or caption (for example a "CBS NEWS" bug). Don't use the NASA logo as a graphic or imply NASA (or anyone else) endorses the channel.
+
+Check films before using them: make contact sheets (one frame every 5–40 s) and choose clean stretches, avoiding colour bars, black frames, tape glitches and burned-in network captions. If a film is pillarboxed, use the clip's `crop=`.
+
+## 3. Write the script (`docs/NN_<slug>/script.py`)
+- **Length:** 2,100–2,700 narrated words, giving 15–19 minutes with the narrator at speed 0.92.
+- **Structure:** a cold open (about 1 minute) that drops the viewer into the most dramatic moment, then the title card, then 7–10 chapters (`chapter_card`), and an ending that answers the opening and ties back to it.
+- **Each `Beat`** is a paragraph of narration with 1–2 shots (`photo`, `clip`, `stat_card`, `quote_card`, `list_card`, `trajectory` or a custom `draw`). Change the picture every 4–10 seconds; use `lower=` for places and dates, `tag=` for clocks and timestamps, `mood=` (calm, tense, dread, hope) for the score, and a few silent beats (`hold=`) where the archival sound carries the moment (`clip(..., gain=0.3–0.6)`).
+- **Voice:** the narrator is the deep voice in `docu.NARRATOR` (am_fenrir, speed 0.92, pitched down a little). Real people's recorded words may be re-created with `quote=` only if they're verbatim from a transcript, and the card must say "re-created reading".
+- Check stills with `--stills t1,t2,…` and fix framing or bad frames before the full render.
+
+## 4. Render and check
+- `python3 docs/NN_<slug>/script.py` renders 1920x1080 at 24 fps in 4 parallel parts and encodes to **under 92 MB** (GitHub refuses files over 100 MB, and so does the upload action). It takes about 40–60 minutes.
+- Pull 8–10 frames with ffmpeg and look at them. Confirm the duration is 15–20 minutes and the size is under 95 MB.
+- `python3 docs/NN_<slug>/script.py --meta` writes `meta.json`: the title, a description with YouTube chapter timestamps and the credits, and tags. Make a 1280x720 `thumbnail.jpg` (see `docs/01_apollo13/thumbnail.py`).
+
+## 5. Host the file on a temporary branch
+GitHub releases are not available to the cloud session, and `main` must stay small, so each documentary goes on its own branch:
+```bash
+cd /home/user/in-this-town-shorts
+B=doc-video-NN
+git worktree add --orphan -b $B /tmp/$B 2>/dev/null || (git worktree add --detach /tmp/$B && cd /tmp/$B && git checkout --orphan $B && git rm -rqf .)
+mkdir -p /tmp/$B/videos && cp videos/docNN_<slug>.mp4 /tmp/$B/videos/
+cd /tmp/$B && git add videos && git commit -qm "Documentary NN video (temporary hosting)" && git -c push.negotiate=true push -u origin $B
+```
+The video's URL is `https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/doc-video-NN/videos/docNN_<slug>.mp4`. Check that it returns 200 before uploading. **Never commit the MP4 to `main`** (`videos/doc*.mp4` is git-ignored there).
+
+## 6. Upload
+Use Windsor.ai's YouTube `upload_video` with account `206826`, the raw URL, `privacy_status` `public`, `made_for_kids` false, `category_id` `27` (Education), and the title, description and tags from `meta.json`. Titles are under 70 characters, factual, with a strong hook ("Apollo 13: The 87 Hours That Nearly Killed Three Astronauts"), with no "#shorts" and no part numbers. Documentaries are **not** added to the IN THIS TOWN playlist.
+
+Then try `update_video_thumbnail` with the thumbnail served from the same branch (`.../doc-video-NN/thumbnail.jpg`; copy it there too). If YouTube refuses (custom thumbnails need a verified channel), note it and carry on.
+
+After a successful upload, **delete the branch**: `git push origin --delete doc-video-NN` (and `git worktree remove /tmp/doc-video-NN`).
+
+## 7. Record it
+Add an entry to `uploads.json` with `"type": "documentary"`, `n`, `doc` (for example "01_apollo13"), `title`, `description`, `tags`, `video_id`, `url`, `date`, `duration_s` and `branch_deleted` (true/false). Commit the `docs/NN_<slug>/` folder (script, credits.json, meta.json, thumbnail) to `main` and push.
+
+## Ready-made documentaries
+A documentary may be prepared ahead: its `uploads.json` entry then has `"video_id": null`, a `"scheduled"` date and a `"video_url"` on its branch. On that date, check the URL returns 200 and upload it with the stored text; don't make a new one.
