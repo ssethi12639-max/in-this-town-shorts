@@ -15,6 +15,7 @@ Shorts come out as **4-part series**, one part a day. When Part 4 of a series is
 - **Parts 1–3 are posted:** make the next part of that series.
 - **Part 4 is posted, or no series exists yet:** start a new series by planning all four parts first (see below), then make Part 1.
 - **A series folder in `series/` has a `plan.md` but none of its parts are in `uploads.json`:** it was planned ahead. Use that plan and make its Part 1; don't plan a new one.
+- **Pre-rendered parts:** if the series' `plan.md` says its parts are pre-rendered, and `videos/sNN_<slug>_pN.mp4` exists for the part due, don't rewrite or re-render it. Check it (step 4) and go straight to uploading (step 6), using the title written in `plan.md`. Series 02, *In This World*, is like this: all four parts are ready.
 
 ### Planning a new series (only on a Part 1 day)
 Create `series/NN_<slug>/plan.md`, where NN is the next series number. It holds:
@@ -88,7 +89,7 @@ Use the Windsor.ai YouTube `upload_video` action with:
 - **privacy_status:** `public`
 - **made_for_kids:** `false`
 - **category_id:** `24` (Entertainment)
-- **title:** under 70 characters, as "In this town, … | Part N" followed by `#shorts`. All four parts start with the same "In this town, …" phrase so they're easy to find as a set.
+- **title:** under 70 characters, as "In this town, … | Part N" followed by `#shorts` (a series whose plan.md gives its own titles, such as Series 02's "In this world, …", uses those). All four parts start with the same "In this town, …" phrase so they're easy to find as a set.
 - **description:** a 1–2 line hook; then, for Parts 2–4, a line reading "Part 1: <url>" with a link to each earlier part; then hashtags: `#inthistown #animation #storytime #shorts` plus 2–3 that fit the story
 - **tags:** 6–10 relevant tags
 

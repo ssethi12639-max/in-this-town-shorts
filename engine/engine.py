@@ -502,13 +502,13 @@ def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70, 
     """mood=None keeps the original soft pad; 'upbeat', 'suspense' or 'emotional' add drums and bass."""
     audio_parts = []; t0 = 0.0
     for sc in scenes:
-        sc.wt = []; sc.start = t0; local = sc.lead; segs = [np.zeros(int(sc.lead*SR), np.float32)]
+        sc.wt = []; sc.lt = []; sc.start = t0; local = sc.lead; segs = [np.zeros(int(sc.lead*SR), np.float32)]
         for ln in sc.lines:
             if isinstance(ln, str): txt, v, fx = ln, default_voice, None
             else: txt, v, fx = (tuple(ln) + (None,))[:3]
             a = voice_fx(tts(txt, v, speed), fx)
             d = len(a)/SR
-            sc.wt += word_timeline(txt, local, d)
+            sc.wt += word_timeline(txt, local, d); sc.lt.append((local, local + d))
             segs.append(a); gap = np.zeros(int(0.18*SR), np.float32); segs.append(gap)
             local += d + 0.18
         sc.dur = (local - 0.18 if sc.lines else local) + sc.pad
@@ -529,7 +529,8 @@ def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70, 
                 if k == m: w[int(sc.start*SR): int((sc.start + sc.dur)*SR) + (int(0.6*SR) + 1 if sc is scenes[-1] else 0)] = 1
             w = _smooth(w, int(0.8*SR))
             sig = music_mood(n/SR, chords, mood=m, bpm=bpm_for[m]) if m else music(n/SR, chords, bpm=bpm)*1.3
-            mus += w*sig[:n]
+            sig = np.pad(sig, (0, max(0, n - len(sig))))[:n]   # rounding can leave it a sample short
+            mus += w*sig
         fade = int(1.2*SR); mus[-fade:] *= np.linspace(1, 0, fade)
         mus = duck(mus, voice)
     elif mood:
