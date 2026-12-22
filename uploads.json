@@ -167,10 +167,11 @@
     "video_url": "https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/doc-video-01/videos/doc01_apollo13.mp4",
     "thumbnail_url": "https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/doc-video-01/thumbnail.jpg",
     "branch": "doc-video-01",
-    "note": "Ready-made. Upload on 2026-12-21 (not before), not to the Shorts playlist; then try the thumbnail, delete the branch, and set branch_deleted. n is 8 because s01 Parts 3 and 4 (19 and 20 Dec) are n 6 and 7.",
-    "video_id": null,
-    "url": null,
-    "date": null,
-    "branch_deleted": false
+    "note": "Uploaded 2026-12-21 (public, category 27, not in the Shorts playlist). The run was cut off before it was recorded; recorded 2026-12-22. Custom thumbnail not set yet (the attempt was interrupted); the image is also on main at docs/01_apollo13/thumbnail.jpg.",
+    "video_id": "1KTc04MktGU",
+    "url": "https://www.youtube.com/watch?v=1KTc04MktGU",
+    "date": "2026-12-21",
+    "branch_deleted": false,
+    "thumbnail_set": false
   }
 ]
