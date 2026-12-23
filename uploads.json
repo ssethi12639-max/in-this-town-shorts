@@ -172,7 +172,8 @@
     "url": "https://www.youtube.com/watch?v=1KTc04MktGU",
     "date": "2026-12-21",
     "branch_deleted": false,
-    "thumbnail_set": false
+    "thumbnail_set": false,
+    "branch_note": "Deleting doc-video-01 was refused by the session's git proxy (HTTP 403, policy). The user can delete it on GitHub."
   },
   {
     "n": 9,
@@ -198,5 +199,35 @@
     "url": "https://www.youtube.com/watch?v=ofgLe46tx3k",
     "date": "2026-12-22",
     "in_playlist": true
+  },
+  {
+    "n": 10,
+    "type": "documentary",
+    "doc": "02_endurance",
+    "title": "Endurance: The Ship the Ice Swallowed, and the 28 Men Who Escaped",
+    "description": "October 1915. Shackleton's ship Endurance is crushed by the ice of the Weddell Sea, leaving 28 men stranded on the frozen ocean with no radio and no way home. This is the true story of how all of them survived: months on drifting ice, an open-boat voyage across the Southern Ocean, a crossing of South Georgia's mountains with no map, and four attempts to reach the men left behind.\n\nChapters:\n0:00 Cold open\n0:59 The Last Great Journey\n3:06 Into the Pack\n4:18 The Long Night\n5:41 Abandon Ship\n6:56 Patience Camp\n9:00 The Boats\n10:21 Thirteen Hundred Kilometres\n12:18 Four, Not Three\n14:18 Four Attempts\n16:25 By Endurance We Conquer\n\nPhotographs: Frank Hurley and members of the Imperial Trans-Antarctic Expedition, 1914–1917 (public domain), via Wikimedia Commons, including plates from Shackleton's book 'South' (1919).\nModern photographs and aerial film of Antarctica and South Georgia: NASA (public domain), including NASA Operation IceBridge footage. They show the same seas and places today, not the expedition. This channel is not affiliated with or endorsed by NASA.\nThe animated scenes and maps (labelled \"Animated reconstruction\" on screen) are our own illustrations based on the written record; routes are approximate, and they are not footage.\nNarration uses a synthetic voice. Quotations are from Shackleton's, Worsley's and Hurley's own accounts, as given in the sources below.\nSources: Wikipedia, 'Imperial Trans-Antarctic Expedition', 'Endurance (1912 ship)', 'Ernest Shackleton', 'Frank Worsley', 'Elephant Island'.\n\nCommons files used: South - the story of Shackleton's last expedition, 1914-1917 - We pulled the three boats a little higher on the beach.jpg; Frank Hurley photographing under the bows of the 'Endurance', 1915 (3523860471).jpg; TryingToCutAWayForTheShip.jpg; Elephant island party.jpg; Endurance Final Sinking.jpg; Glimpse of the Endurance Shackleton Expedition 1914-17 Hurley a090018.jpg; Hurley shackleton at camp.jpg; Endurance in Antarctica, 1915 Hurley a090007.jpg; Sir Ernest Shackleton watching a lead forming, 1915 - photographed by Frank Hurley (3534591491).jpg; South - the story of Shackleton's last expedition, 1914-1917 - The Long Long Night.jpg; South - the story of Shackleton's last expedition, 1914-1917 - Marooned on Elephant Island.jpg; WildAndShackletonInTheHeavyPressure.jpg; Endurance under full sail Frank Hurley State Library NSW a090012h.jpg; Endurance sink.jpg; Endurance trapped in pack ice.jpg; South - the story of Shackleton's last expedition, 1914-1917 - Worsley taking observations of the sun to determine our position.jpg; South - the story of Shackleton's last expedition, 1914-1917 - The Wreckage Lies Around In Dismal Confusion.jpg; Relieving of marooned men by Chilean tug Yelcho, 1916 - photographer Frank Hurley (8725114142).jpg.\nNASA images used: ED04-0056-110, ED04-0056-114, ED04-0056-137, GSFC_20171208_Archive_e000751, PIA02639, iss008e12107, iss071e581850, sl4-142-4577.\n\n#shackleton #endurance #survival",
+    "tags": [
+      "shackleton",
+      "endurance",
+      "survival story",
+      "antarctica",
+      "history documentary",
+      "frank hurley",
+      "elephant island",
+      "james caird",
+      "polar exploration",
+      "true story"
+    ],
+    "video_id": "d7Ts3LR0gps",
+    "url": "https://www.youtube.com/watch?v=d7Ts3LR0gps",
+    "date": "2026-12-23",
+    "duration_s": 1109.2,
+    "category_id": "27",
+    "privacy": "public",
+    "made_for_kids": false,
+    "thumbnail_set": false,
+    "thumbnail_note": "Not set in the unattended run (needs an approval prompt). File: docs/02_endurance/thumbnail.jpg",
+    "branch_deleted": false,
+    "branch_note": "doc-video-02 left in place: the session's git proxy refuses branch deletion (HTTP 403). The user can delete it on GitHub."
   }
 ]

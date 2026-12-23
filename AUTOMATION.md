@@ -190,9 +190,9 @@ The video's URL is `https://raw.githubusercontent.com/ssethi12639-max/in-this-to
 ## 6. Upload
 Use Windsor.ai's YouTube `upload_video` with account `206826`, the raw URL, `privacy_status` `public`, `made_for_kids` false, `category_id` `27` (Education), and the title, description and tags from `meta.json`. Titles are under 70 characters, factual, with a strong hook ("Apollo 13: The 87 Hours That Nearly Killed Three Astronauts"), with no "#shorts" and no part numbers. Documentaries are **not** added to the IN THIS TOWN playlist.
 
-Then try `update_video_thumbnail` with the thumbnail served from the same branch (`.../doc-video-NN/thumbnail.jpg`; copy it there too). If YouTube refuses (custom thumbnails need a verified channel), note it and carry on.
+**Don't call `update_video_thumbnail` in unattended (scheduled) runs:** in this session it needs an approval prompt, and an unanswered prompt stalls the run. Keep `thumbnail.jpg` committed in `docs/NN_<slug>/`, record `"thumbnail_set": false`, and tell the user they can set it in YouTube Studio (or ask Claude to set it while they're watching).
 
-After a successful upload, **delete the branch**: `git push origin --delete doc-video-NN` (and `git worktree remove /tmp/doc-video-NN`).
+After a successful upload, try to delete the branch once: `git push origin --delete doc-video-NN` (and `git worktree remove /tmp/doc-video-NN`). **The session's git proxy refuses branch deletion (HTTP 403, a policy denial): don't retry it or work around it.** Record `"branch_deleted": false` and tell the user they can delete the `doc-video-NN` branches on GitHub (Branches page) once the video is live.
 
 ## 7. Record it
 Add an entry to `uploads.json` with `"type": "documentary"`, `n`, `doc` (for example "01_apollo13"), `title`, `description`, `tags`, `video_id`, `url`, `date`, `duration_s` and `branch_deleted` (true/false). Commit the `docs/NN_<slug>/` folder (script, credits.json, meta.json, thumbnail) to `main` and push.
