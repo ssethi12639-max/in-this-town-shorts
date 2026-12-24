@@ -173,7 +173,9 @@
     "date": "2026-12-21",
     "branch_deleted": false,
     "thumbnail_set": false,
-    "branch_note": "Deleting doc-video-01 was refused by the session's git proxy (HTTP 403, policy). The user can delete it on GitHub."
+    "branch_note": "Deleting doc-video-01 was refused by the session's git proxy (HTTP 403, policy). The user can delete it on GitHub.",
+    "status": "unavailable",
+    "status_note": "24 Dec 2026: YouTube shows 'Video unavailable' (oEmbed 404) although the upload call succeeded. Most likely the 15-minute limit for unverified channels (this video is over 15:00). Re-upload from its doc-video branch once the channel is verified, or re-cut to under 15 minutes."
   },
   {
     "n": 9,
@@ -228,6 +230,8 @@
     "thumbnail_set": false,
     "thumbnail_note": "Not set in the unattended run (needs an approval prompt). File: docs/02_endurance/thumbnail.jpg",
     "branch_deleted": false,
-    "branch_note": "doc-video-02 left in place: the session's git proxy refuses branch deletion (HTTP 403). The user can delete it on GitHub."
+    "branch_note": "doc-video-02 left in place: the session's git proxy refuses branch deletion (HTTP 403). The user can delete it on GitHub.",
+    "status": "unavailable",
+    "status_note": "24 Dec 2026: YouTube shows 'Video unavailable' (oEmbed 404) although the upload call succeeded. Most likely the 15-minute limit for unverified channels (this video is over 15:00). Re-upload from its doc-video branch once the channel is verified, or re-cut to under 15 minutes."
   }
 ]

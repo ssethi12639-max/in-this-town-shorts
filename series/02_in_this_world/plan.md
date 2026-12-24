@@ -2,7 +2,7 @@
 
 **Rule:** In this world, every choice matters. (This series uses "In this world" instead of "In this town": the channel owner's own story idea.)
 **Tone:** mystery and adventure, then emotional and hopeful. Cinematic: glitches, glowing light, dramatic skies, music that changes with each scene.
-**Style:** blocky 3D (`engine/engine3d.py`). Shared sets and effects are in `world.py`, and the exact looks and voices are in `cast.py`.
+**Style:** Part 1 was blocky 3D (`engine/engine3d.py`). **From Part 2 on, the original flat 2D style** (`engine/engine.py`), because the 2D Shorts far outperformed it (see AUTOMATION.md section 3). Part 2 is `part2_2d.py`; its Alex, Ruler, lava and portal looks are the ones to reuse in Parts 3 and 4.
 **Based on:** the channel owner's "In This World" storyboard (10 scenes), split into four parts. The game is never named, and no real game's logo or screens are shown.
 
 ## Cast (exact looks and voices in `cast.py`)
@@ -42,6 +42,7 @@
 ## Titles (same opening phrase for all four)
 - Part N: "In this world, every choice matters 🌍 | Part N #shorts"
 
-## Pre-rendered
-All four parts were written, rendered and checked on 19 Dec 2026, as `videos/s02_in_this_world_p1.mp4` … `p4.mp4`.
-On each part's day, **don't rewrite or re-render it**: confirm the file exists, then go straight to step 6 (upload) with the title above.
+## Rendering
+- Part 1: the blocky `videos/s02_in_this_world_p1.mp4` (posted 22 Dec).
+- Part 2: `python3 series/02_in_this_world/part2_2d.py` → `videos/s02_in_this_world_p2_2d.mp4` (2D; posted 24 Dec).
+- **Parts 3 and 4: don't post the blocky pre-renders** (`s02_in_this_world_p3.mp4`, `p4.mp4`). On each part's day, write `part3_2d.py` / `part4_2d.py` in the same 2D style as `part2_2d.py`, with the same lines as the blocky `part3.py` / `part4.py` (Noah: `NOAH = dict(body="#c39a68", skin="#e8b98f", hair="#7a4b2a", hair_style="short", legs="#4a6fa5")`; the Guide: a glowing light-blue figure), the soft pad music (bpm 68) and the voices am_puck (Alex, speed 1.0), am_onyx deep+echo (Ruler), am_liam (Noah), bm_fable echo (Guide). Render to `videos/s02_in_this_world_pN_2d.mp4`, check frames, then upload with the title above.

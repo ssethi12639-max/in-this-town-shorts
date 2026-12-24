@@ -49,9 +49,12 @@ Write the plan once, then **follow it** on later days. Small improvements are fi
 - **Never mention parts inside the video:** no "Part 2 tomorrow", "to be continued", "follow for part 2" or similar narration, and no "PART N OF 4" badge or any other on-screen part label. Don't pass `title=` to `build(...)`. The story should speak for itself.
 - **Characters:** import `cast.py`, and reuse the series' settings and visual motifs so it all looks like one story.
 
-## 3. Animate it (blocky 3D style)
-**From Series 02 onward, every part uses the blocky 3D style in `engine/engine3d.py`.** These are original chunky block characters and simple 3D sets with a moving camera. Series 01, *The Lost Shadow*, finishes in the original flat 2D style so it stays consistent.
+## 3. Animate it (original 2D style)
+**Decision of 24 Dec 2026 (the channel owner asked Claude to compare the two styles and keep the better one):** the four original flat-2D Shorts of Series 01 got about 1,000–1,400 views each on their first day (about 45–55% average view percentage), while the blocky-3D Part 1 of Series 02 had 6 views after two days. **So every Short from Series 02 Part 2 on uses the original flat 2D style in `engine/engine.py`**, like `series/01_lost_shadow/` and `series/02_in_this_world/part2_2d.py`: `Scene(...)` with `zoom=1.0`, `person(...)` characters, hand-drawn sets, captions, and the original soft pad music (`build(..., chords=[...], bpm=68)` with no `mood=`).
+- **Narrator:** pick a Kokoro voice that fits the narrator, as Series 01 did (`af_heart` for a girl). Series 02 keeps `am_puck` for Alex (at normal speed) so his voice doesn't change mid-series. Other characters may use other voices and `fx`.
+- **Re-check the decision every 4 Shorts:** compare first-day views (`get_data` fields `video`, `date`, `views`, `average_view_percentage`) and note the result here.
 
+### Blocky 3D style (retired 24 Dec 2026; kept for reference only)
 - **The part file:** create `series/NN_<slug>/partN.py`. It adds the repo's `engine/` folder and its own series folder to `sys.path`, then runs `from engine import *`, `from engine3d import *` and `from cast import *`. Use `engine/example_3d.py` as the model.
 - **The cast:** in `cast.py`, characters are dicts of `body`, `skin`, `hair`, `hair_style` (`short`, `long`, `bun`, `spiky`, `ponytail` or `bald`), plus optional `sleeves`, `hat`, `hat_col`, `glasses`, `backpack` and `collar` and `legs`, passed to `blocky(world, x, z, t, **CHAR, ...)`. Keep the colours identical across all four parts.
 - **Each scene function:**
@@ -69,8 +72,8 @@ Write the plan once, then **follow it** on later days. Small improvements are fi
   - `arms`: down, up, wave, out, spread, face, hold, or a (left, right) pair.
   - `walk=t` while walking, `talking=True` while that character speaks, `look=-1..1` to turn the head, and `lie=1` to lie down.
   - `extra=fn(world, R, Hm, b)` adds props in the character's own frame.
-- **Narrator voice (chosen by the channel owner):** from Series 02 on, the narrator is Kokoro voice `am_puck` (the energetic boy). Set `VOICE = "am_puck"` in `cast.py`, pass it as `build`'s `default_voice`, and use `speed=1.08` for a fast, punchy storyteller pace. Other characters' spoken lines may use other voices, but the narration is always `am_puck`.
-- **Music (chosen by the channel owner):** use `mood="upbeat"` with `bpm` 100–115 by default in every part. Only for a single tense moment or a sad payoff may a part use `"suspense"` (bpm 80–90) or `"emotional"` (bpm 70–80). The music has drums and bass and dips under the narration.
+- **Narrator voice (blocky style only, retired):** the narrator was Kokoro voice `am_puck` (the energetic boy). Set `VOICE = "am_puck"` in `cast.py`, pass it as `build`'s `default_voice`, and use `speed=1.08` for a fast, punchy storyteller pace. Other characters' spoken lines may use other voices, but the narration is always `am_puck`.
+- **Music (blocky style only, retired):** use `mood="upbeat"` with `bpm` 100–115 by default in every part. Only for a single tense moment or a sad payoff may a part use `"suspense"` (bpm 80–90) or `"emotional"` (bpm 70–80). The music has drums and bass and dips under the narration.
 - **Rendering:**
   - Output goes to `videos/sNN_<slug>_pN.mp4`. For example, Part 2 of series 02 "rainbow_rule" is `videos/s02_rainbow_rule_p2.mp4`.
   - Render with `python3 series/NN_<slug>/partN.py`.
@@ -160,7 +163,7 @@ Put files in `docs/NN_<slug>/assets/` (git-ignored, they're large). Aim for 40�
 Check films before using them: make contact sheets (one frame every 5–40 s) and choose clean stretches, avoiding colour bars, black frames, tape glitches and burned-in network captions. If a film is pillarboxed, use the clip's `crop=`.
 
 ## 3. Write the script (`docs/NN_<slug>/script.py`)
-- **Length:** 2,100–2,700 narrated words, giving 15–19 minutes with the narrator at speed 0.92.
+- **Length:** 2,100–2,700 narrated words, giving 15–19 minutes with the narrator at speed 0.92. **But YouTube rejects uploads over 15 minutes from channels that aren't phone-verified**, and both 15+ minute documentaries (Apollo 13, 1KTc04MktGU; Endurance, d7Ts3LR0gps) came out "Video unavailable" on 24 Dec 2026, although the upload call reported success. Before each documentary, check whether long videos work: `curl -s -o /dev/null -w '%{http_code}' 'https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=d7Ts3LR0gps'`. If it returns 404, the channel is still unverified: keep the documentary to **14:30 or less** (about 1,700–1,850 words). Once it returns 200 (or the channel owner says the channel is verified), go back to 15–19 minutes. After any upload, check the new video with the same oEmbed URL a few minutes later, and if it's 404, report it instead of calling it posted.
 - **Structure:** a cold open (about 1 minute) that drops the viewer into the most dramatic moment, then the title card, then 7–10 chapters (`chapter_card`), and an ending that answers the opening and ties back to it.
 - **Each `Beat`** is a paragraph of narration with 1–2 shots (`photo`, `clip`, `split`, `anim`, `stat_card`, `quote_card`, `list_card`, `trajectory` or a custom `draw`). Change the picture every 4–10 seconds; use `lower=` for places and dates, `tag=` for clocks and timestamps, `mood=` (calm, tense, dread, hope) for the score, and a few silent beats (`hold=`) where the archival sound carries the moment (`clip(..., gain=0.3–0.6)`).
 - **Voice:** the narrator is the deep voice in `docu.NARRATOR` (am_fenrir, speed 0.92, pitched down a little). Real people's recorded words may be re-created with `quote=` only if they're verbatim from a transcript, and the card must say "re-created reading".
