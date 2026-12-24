@@ -233,5 +233,32 @@
     "branch_note": "doc-video-02 left in place: the session's git proxy refuses branch deletion (HTTP 403). The user can delete it on GitHub.",
     "status": "unavailable",
     "status_note": "24 Dec 2026: YouTube shows 'Video unavailable' (oEmbed 404) although the upload call succeeded. Most likely the 15-minute limit for unverified channels (this video is over 15:00). Re-upload from its doc-video branch once the channel is verified, or re-cut to under 15 minutes."
+  },
+  {
+    "n": 11,
+    "type": "short",
+    "series": "02_in_this_world",
+    "part": 2,
+    "style": "2d",
+    "title": "In this world, every choice matters 🌍 | Part 2 #shorts",
+    "description": "Something in the sky had found me. \"Prove you're worthy.\" A bridge of floating blocks over lava… and a glowing way home on the other side. 🔥🚪\n\nPart 1: https://www.youtube.com/watch?v=ofgLe46tx3k\n\n#inthistown #inthisworld #animation #storytime #mystery #gaming #shorts",
+    "tags": [
+      "in this world",
+      "in this town",
+      "animated story",
+      "mystery",
+      "adventure",
+      "animation",
+      "storytime",
+      "series",
+      "gaming story",
+      "shorts"
+    ],
+    "file": "videos/s02_in_this_world_p2_2d.mp4",
+    "video_id": "yOxeFqwMdBY",
+    "url": "https://www.youtube.com/watch?v=yOxeFqwMdBY",
+    "date": "2026-12-24",
+    "in_playlist": true,
+    "prev_part_linked": false
   }
 ]
