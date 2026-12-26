@@ -291,5 +291,32 @@
     "video_url": "https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/doc-video-03/doc02_endurance_short.mp4",
     "branch_deleted": false,
     "branch_note": "The session's git proxy refuses branch deletion (HTTP 403). The user can delete doc-video-03 on GitHub."
+  },
+  {
+    "n": 13,
+    "type": "short",
+    "series": "02_in_this_world",
+    "part": 3,
+    "style": "2d",
+    "title": "In this world, every choice matters 🌍 | Part 3 #shorts",
+    "description": "One path led home. The other led to a boy in a cage, and everyone before me had walked away. I chose him… and the whole world started to break. 🌩️\n\nPart 1: https://www.youtube.com/watch?v=ofgLe46tx3k\nPart 2: https://www.youtube.com/watch?v=yOxeFqwMdBY\n\n#inthistown #inthisworld #animation #storytime #mystery #gaming #shorts",
+    "tags": [
+      "in this world",
+      "in this town",
+      "animated story",
+      "mystery",
+      "adventure",
+      "animation",
+      "storytime",
+      "series",
+      "gaming story",
+      "shorts"
+    ],
+    "file": "videos/s02_in_this_world_p3_2d.mp4",
+    "video_id": "LK0HMyRqTug",
+    "url": "https://www.youtube.com/watch?v=LK0HMyRqTug",
+    "date": "2026-12-26",
+    "in_playlist": true,
+    "prev_part_linked": false
   }
 ]
