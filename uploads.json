@@ -349,5 +349,32 @@
     "video_url": "https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/doc-video-04/doc01_apollo13_short.mp4",
     "branch_deleted": false,
     "branch_note": "The session's git proxy refuses branch deletion (HTTP 403). The user can delete doc-video-04 on GitHub."
+  },
+  {
+    "n": 15,
+    "type": "short",
+    "series": "02_in_this_world",
+    "part": 4,
+    "style": "2d",
+    "title": "In this world, every choice matters 🌍 | Part 4 #shorts",
+    "description": "My choice broke the whole world. To fix it, I had to give up the one thing I wanted most: my way home. 🌅✨\n\nPart 1: https://www.youtube.com/watch?v=ofgLe46tx3k\nPart 2: https://www.youtube.com/watch?v=yOxeFqwMdBY\nPart 3: https://www.youtube.com/watch?v=LK0HMyRqTug\n\n#inthistown #inthisworld #animation #storytime #mystery #gaming #shorts",
+    "tags": [
+      "in this world",
+      "in this town",
+      "animated story",
+      "mystery",
+      "adventure",
+      "animation",
+      "storytime",
+      "series",
+      "gaming story",
+      "shorts"
+    ],
+    "file": "videos/s02_in_this_world_p4_2d.mp4",
+    "video_id": "cKKkLy8uhSc",
+    "url": "https://www.youtube.com/watch?v=cKKkLy8uhSc",
+    "date": "2026-12-28",
+    "in_playlist": true,
+    "prev_part_linked": false
   }
 ]
