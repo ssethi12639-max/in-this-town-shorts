@@ -1,0 +1,98 @@
+{
+ "portrait_pd": {
+  "source": "Wikimedia Commons",
+  "title": "File:Aa earhart subj e.jpg",
+  "author": "US government photograph",
+  "license": "Public domain (PD-USGov)"
+ },
+ "nasa_portrait": {
+  "source": "Wikimedia Commons",
+  "title": "File:Amelia Earhart - GPN-2002-000211 (restored).jpg",
+  "author": "NASA",
+  "license": "Public domain (PD-USGov-NASA)"
+ },
+ "loc_portrait": {
+  "source": "Wikimedia Commons",
+  "title": "File:Amelia Earhart LOC hec.40747.jpg",
+  "author": "Harris & Ewing, Library of Congress",
+  "license": "Public domain (PD-Harris-Ewing)"
+ },
+ "putnam": {
+  "source": "Wikimedia Commons",
+  "title": "File:Amelia Earhart and husband George Putnam 1931.jpg",
+  "author": "Unknown photographer, 1931",
+  "license": "Public domain (PD-US-not renewed)"
+ },
+ "darwin": {
+  "source": "Wikimedia Commons",
+  "title": "File:Amelia Earhart in Darwin on 28 June 1937 (cropped to content).jpg",
+  "author": "Unknown photographer, 1937",
+  "license": "Public domain (PD-US-not renewed)"
+ },
+ "first_plane": {
+  "source": "Wikimedia Commons",
+  "title": "File:Amelia Earhart in her first training plane, 1920.jpg",
+  "author": "Unknown photographer",
+  "license": "Public domain (PD-scan)"
+ },
+ "electra_nose": {
+  "source": "Wikimedia Commons",
+  "title": "File:Amelia Earhart standing under nose of her Lockheed Model 10-E Electra, small (cropped).jpg",
+  "author": "Unknown photographer",
+  "license": "Public domain (PD-US-no notice)"
+ },
+ "y1928": {
+  "source": "Wikimedia Commons",
+  "title": "File:Amelia Earhart, 1928.jpg",
+  "author": "Unknown photographer, 1928",
+  "license": "Public domain (PD-Pre1978)"
+ },
+ "dressed": {
+  "source": "Wikimedia Commons",
+  "title": "File:Amelia-dressed-to-fly (cropped).jpg",
+  "author": "Unknown photographer",
+  "license": "Public domain (PD-US-no notice)"
+ },
+ "electra_usaf": {
+  "source": "Wikimedia Commons",
+  "title": "File:Earhart-electra 10.jpg",
+  "author": "US Air Force",
+  "license": "Public domain (PD-USGov-Military-Air Force)"
+ },
+ "howland_house": {
+  "source": "Wikimedia Commons",
+  "title": "File:Government House on Howland Island (80-CF-79868-11).jpg",
+  "author": "US Navy, 1937 (National Archives 80-CF-79868-11)",
+  "license": "Public domain (PD-USGov)"
+ },
+ "hoover": {
+  "source": "Wikimedia Commons",
+  "title": "File:Herbert Hoover and Amelia Earhart.jpg",
+  "author": "US government photograph, 1932",
+  "license": "Public domain (PD-USGov)"
+ },
+ "niku_sat": {
+  "source": "Wikimedia Commons",
+  "title": "File:Nikumaroro Atoll 2014.jpg",
+  "author": "NASA Earth Observatory, 2014",
+  "license": "Public domain (PD-USGov-NASA)"
+ },
+ "niku_lagoon": {
+  "source": "Wikimedia Commons",
+  "title": "File:Nikumaroro Lagoon Entrance AKK new.jpg",
+  "author": "Angela K. Kepler",
+  "license": "Public domain (PD-author)"
+ },
+ "niku_pandanus": {
+  "source": "Wikimedia Commons",
+  "title": "File:Nikumaroro Pandanus AKK.jpg",
+  "author": "Angela K. Kepler",
+  "license": "Public domain (PD-author)"
+ },
+ "itasca": {
+  "source": "Wikimedia Commons",
+  "title": "File:USCGC Itasca.jpg",
+  "author": "US Coast Guard",
+  "license": "Public domain (PD-USGov-Military-Coast Guard)"
+ }
+}
