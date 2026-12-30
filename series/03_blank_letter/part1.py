@@ -220,7 +220,7 @@ scenes = [
     Scene("At midnight, something changed.", S_midnight, zoom=1.0, sfx=[(0.6, sfx_chime(), 0.35)]),
     Scene("Ink started to appear. One letter at a time. In my own handwriting.", S_ink, zoom=1.0, sfx=[(0.2, sfx_shimmer(2.0), 0.25)]),
     Scene("It said: Don't open the door.", S_warning, zoom=1.0, pad=0.5),
-    Scene("And then… someone knocked.", S_knock, zoom=1.0, pad=1.6, sfx=[(0.5, sfx_knock(), 0.9)]),
+    Scene("And then… someone knocked.", S_knock, zoom=1.0, pad=1.6, sfx=[(0.5, sfx_knock(), 0.35)]),
 ]
 
 if __name__ == "__main__":
