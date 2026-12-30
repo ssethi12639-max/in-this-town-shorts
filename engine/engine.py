@@ -536,7 +536,8 @@ def build(scenes, out_path, default_voice, chords, title="", speed=1.0, bpm=70, 
     elif mood:
         mus = duck(music_mood(n/SR, chords, mood=mood, bpm=bpm)[:n], voice)
     else:
-        mus = music(n/SR, chords, bpm=bpm)[:n]
+        mus = music(n/SR, chords, bpm=bpm)
+        mus = np.pad(mus, (0, max(0, n - len(mus))))[:n]   # rounding can leave it a sample short
     fxa = np.zeros(n, np.float32)
     for sc in scenes:
         for at, sig, g in sc.sfx:
