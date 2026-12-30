@@ -407,5 +407,32 @@
     "video_url": "https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/doc-video-05/doc03_earhart.mp4",
     "branch_deleted": false,
     "branch_note": "The session's git proxy refuses branch deletion (HTTP 403). The user can delete doc-video-05 on GitHub."
+  },
+  {
+    "n": 17,
+    "type": "short",
+    "series": "03_blank_letter",
+    "part": 1,
+    "style": "2d",
+    "title": "In this town, your future self writes you a letter ✉️ | Part 1 #shorts",
+    "description": "On your twelfth birthday, a letter from your future self arrives. Mine was blank… until midnight. ✉️🕛\n\n#inthistown #animation #storytime #mystery #shorts",
+    "tags": [
+      "in this town",
+      "animated story",
+      "mystery",
+      "animation",
+      "storytime",
+      "series",
+      "future self",
+      "letter",
+      "shorts",
+      "plot twist"
+    ],
+    "file": "videos/s03_blank_letter_p1.mp4",
+    "video_id": "fn_N3zxp6Vw",
+    "url": "https://www.youtube.com/watch?v=fn_N3zxp6Vw",
+    "date": "2026-12-30",
+    "in_playlist": true,
+    "prev_part_linked": null
   }
 ]
