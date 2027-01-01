@@ -465,5 +465,32 @@
     "video_url": "https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/doc-video-06/videos/doc04_voyager.mp4",
     "branch_deleted": false,
     "branch_note": "doc-video-06: deletion refused by the session's git proxy (403); delete it on GitHub"
+  },
+  {
+    "n": 19,
+    "type": "short",
+    "series": "03_blank_letter",
+    "part": 2,
+    "style": "2d",
+    "title": "In this town, the post office keeps a secret ✉️ | Part 2 #shorts",
+    "description": "I didn't open the door. In the morning, a second letter was waiting, in my handwriting, but older. ✉️📮\n\nPart 1: https://www.youtube.com/watch?v=fn_N3zxp6Vw\n\n#inthistown #animation #storytime #mystery #shorts",
+    "tags": [
+      "in this town",
+      "animated story",
+      "mystery",
+      "animation",
+      "storytime",
+      "series",
+      "future self",
+      "letter",
+      "shorts",
+      "plot twist"
+    ],
+    "file": "videos/s03_blank_letter_p2.mp4",
+    "video_id": "7X3q8rVOxvA",
+    "url": "https://www.youtube.com/watch?v=7X3q8rVOxvA",
+    "date": "2027-01-01",
+    "in_playlist": true,
+    "prev_part_linked": false
   }
 ]
