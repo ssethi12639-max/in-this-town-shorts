@@ -492,5 +492,39 @@
     "date": "2027-01-01",
     "in_playlist": true,
     "prev_part_linked": false
+  },
+  {
+    "n": 20,
+    "type": "documentary",
+    "doc": "05_mir",
+    "theme": "survival story",
+    "title": "Mir 1997: Fire, Collision and the Fight to Save a Space Station",
+    "description": "25 June 1997. A cargo ship slams into the Russian space station Mir, punching a hole in its hull. Four months earlier, the same station had been on fire. This is the true story of the year Mir nearly died: the Vika oxygen-canister fire, the failed docking test, the race to seal the leak, the days in the dark, Michael Foale's thumb against the window, and the cosmonauts who climbed into an airless module to bring the power back.\n\nChapters:\n0:00 Cold open\n1:13 The Station\n2:39 The Handover\n3:35 Fire\n4:29 Everything Breaks\n5:59 The Test\n7:04 Impact\n8:03 In the Dark\n9:10 Salvage\n10:21 Stay or Leave\n\nPhotographs and film: NASA Image and Video Library (public domain), including a 2008 NASA interview with Michael Foale (shown without sound). This channel is not affiliated with or endorsed by NASA or Roscosmos.\nThe animated scenes (labelled \"Animated reconstruction\" on screen) are our own illustrations based on the written record; shapes, paths and gauges are not to scale, and they are not footage or real data. There are no photographs of the fire in this film.\nNarration uses a synthetic voice.\nSources: Wikipedia, 'Mir', 'Mir EO-23', 'Mir EO-24', 'Progress M-34', 'Spektr', 'Shuttle–Mir program', 'Michael Foale', 'Jerry M. Linenger'; NASA's captions for the photos used. Where these sources disagree (the date of the fire, how long it burned, the cause of the collision), the film gives both accounts.\n\nFiles used: STS-86 launch, 25 September 1997 (NASA/KSC, KSC-97PC1430); STS-86 landing, 6 October 1997 (NASA/KSC, KSC-97PC1496); Michael Foale reunited with his family, 6 October 1997 (NASA/KSC, KSC-97PC1507); STS-84 launch, 15 May 1997 (NASA/KSC, KSC-97PC799); STS-84 landing, 24 May 1997 (NASA/KSC, KSC-97PC843); STS-81 launch, 12 January 1997 (NASA/KSC, KSC-97pc145); View taken on Docking Day with the STS-86 crew (NASA/JSC, NASA5-328-030); View of the approaching space shuttle Atlantis (NASA/JSC, NASA5-329-023); Interior view of Spektr module (NASA/JSC, NM18-307-019); Linenger outside Mir, 29 April 1997 (NASA/JSC, NM23-111-026); Tsibliyev on the Strela boom during the 29 April 1997 spacewalk (NASA/JSC, NM23-48-003); Linenger outside Mir, 29 April 1997 (NASA/JSC, NM23-48-009); IVA prep for the Mir 24 crew (NASA/JSC, nasa5-326-017); MS Linenger in sleep restraint (NASA/JSC, s81e5006); Mir Base Block and Spektr modules (NASA/JSC, s81e5501); Foale examines fresh fruit brought to Mir by the STS-86 crew (NASA/JSC, s86e5299); Foale on middeck with tea (NASA/JSC, s86e5346); Foale exercises on treadmill in Base Block (NASA/JSC, s86e5358); DTO 1118 - Damaged Spektr solar array (NASA/JSC, s89e5190); Portrait of Mir 23 Crew Member Reinhold Ewald (NASA/JSC, s97-01442); Astronaut C. Michael Foale (NASA/JSC, s97-06565); Kvant-2,Kristall and Spektr modules on Mir Space Station (NASA/JSC, sts071-701-025); Mir Space Station views after undocking and flyaround by shuttle Atlantis (NASA/JSC, sts076-713-092); Full Mir against the blackness of space (NASA/JSC, sts079-s-125); STS-81 and Mir 22 crews exchange gifts in the Mir Base Block (NASA/JSC, sts081-350-013); Joint in-flight portrait of the STS-81 and Mir 22 crew on Mir (NASA/JSC, sts081-369-003); MS Linenger performs suits check on Russian pressure suit (NASA/JSC, sts081-372-018); MS Linenger performs suits check on Russian pressure suit (NASA/JSC, sts081-372-035); Survey views of the Mir space station taken after undocking (NASA/JSC, sts081-736-034); Interior views of the Mir Space Station (NASA/JSC, sts084-305-018); Lazutkin conducts transfer ops in the Mir Space Station Base Block (NASA/JSC, sts084-305-031); Views of the Mir Space Station during rendezvous (NASA/JSC, sts084-350-023); Final crew portrait of STS-84 and Mir 23 crew in the Spacehab (NASA/JSC, sts084-380-019); STS-84 and Mir 23 crews take portraits in the Spacehab (NASA/JSC, sts084-704-015); Overall of the Mir Space Station during separation after undocking (NASA/JSC, sts084-708-055); Foale in Base Block with camera (NASA/JSC, sts086-405-008); Survey views of the Mir space station taken after undocking (NASA/JSC, sts086-710-007); Survey views of the Mir space station (NASA/JSC, sts086-720-007); Views taken during the STS-86 EVA (NASA/JSC, sts086-729-076); DTO 1118 - Survey of the Mir Space Station (NASA/JSC, sts089-714-066); DTO 1118 - Survey of the Mir Space Station (NASA/JSC, sts089-714-072); DTO 1118 - Survey of the Mir Space Station (NASA/JSC, sts089-716-019).\n\n#mir #space #survival",
+    "tags": [
+      "mir space station",
+      "mir 1997",
+      "space documentary",
+      "survival story",
+      "michael foale",
+      "jerry linenger",
+      "progress m-34",
+      "spektr",
+      "shuttle mir",
+      "true story"
+    ],
+    "video_id": "aAeUsJtrFag",
+    "url": "https://www.youtube.com/watch?v=aAeUsJtrFag",
+    "date": "2027-01-02",
+    "duration_s": 764.3,
+    "category_id": "27",
+    "privacy": "public",
+    "made_for_kids": false,
+    "thumbnail_set": false,
+    "video_url": "https://raw.githubusercontent.com/ssethi12639-max/in-this-town-shorts/doc-video-07/videos/doc05_mir.mp4",
+    "branch_deleted": false,
+    "branch_note": "doc-video-07 holds the video file; deleting it from here was refused (403), so the user should delete it on GitHub.",
+    "uploaded": "2027-01-02",
+    "duration": "12:44",
+    "size_mb": 80.6
   }
 ]
